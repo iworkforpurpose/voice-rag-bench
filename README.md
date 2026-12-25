@@ -2,7 +2,7 @@
 
 Domain-agnostic, real-time multilingual (**English / Devanagari Hindi / Romanized Hinglish**) Voice & Avatar RAG benchmarking platform comparing **LiveKit Agents** and **Pipecat** over a single shared retrieval, guardrail, and telemetry engine ([`packages/rag_core`](packages/rag_core)).
 
-- **[Live App](https://...)** · Playground (`/`), 16-Stack Matrix (`/benchmarks`), 100-Q Bilingual Eval Explorer (`/evals`)
+- **[Live App](https://voice-rag-bench.vercel.app)** · Playground (`/`), 16-Stack Matrix (`/benchmarks`), 100-Q Bilingual Eval Explorer (`/evals`)
 - **Decision Memo**: [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) · **Latest Eval Report**: [`docs/eval_latest.json`](docs/eval_latest.json)
 
 ![voice-rag-bench System Architecture](docs/architecture/system-diagram.svg)
@@ -11,7 +11,7 @@ Domain-agnostic, real-time multilingual (**English / Devanagari Hindi / Romanize
 
 ## 30-Second How to Test
 
-Open the **[Live App](https://...)** (or `http://localhost:3000` locally), select **Voice-Only** (default, `$0.088/min`) or **Tavus Avatar (90s Cap)**, and trigger the three pre-loaded prompts:
+Open the **[Live App](https://voice-rag-bench.vercel.app)** (or `http://localhost:3000` locally), select **Voice-Only** (default, `$0.088/min`) or **Tavus Avatar (90s Cap)**, and trigger the three pre-loaded prompts:
 
 | Prompt | What It Tests | Expected Behavior |
 | :--- | :--- | :--- |
