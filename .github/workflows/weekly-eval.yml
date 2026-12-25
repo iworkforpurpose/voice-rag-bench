@@ -1,0 +1,72 @@
+name: Weekly RAG Evaluation
+
+on:
+  schedule:
+    # Weekly every Sunday at 00:00 UTC
+    - cron: "0 0 * * 0"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Evaluation mode (auto selects full when GEMINI_API_KEY is set)"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - retrieval-only
+          - full
+
+permissions:
+  contents: read
+
+jobs:
+  weekly-eval:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: "packages/rag_core/uv.lock"
+
+      - name: Install rag_core dependencies
+        run: uv sync --project packages/rag_core --locked
+
+      - name: Validate eval dataset and metric unit tests
+        run: uv run --project packages/rag_core pytest eval/ -v
+
+      - name: Run 100-question bilingual evaluation
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          INPUT_MODE: ${{ inputs.mode }}
+        run: |
+          MODE="retrieval-only"
+          if [ "${INPUT_MODE:-auto}" = "full" ] || [ "${INPUT_MODE:-auto}" = "retrieval-only" ]; then
+            MODE="$INPUT_MODE"
+          elif [ -n "${GEMINI_API_KEY:-}" ]; then
+            MODE="full"
+          fi
+          echo "Running eval harness in mode=${MODE}"
+          uv run --project packages/rag_core python eval/run_eval.py \
+            --mode "$MODE" \
+            --min-recall 0.85 \
+            --min-refusal 0.85 \
+            --output docs/eval_latest.json
+
+      - name: Upload evaluation report artifact
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: weekly-eval-report
+          path: docs/eval_latest.json
+          if-no-files-found: error
+          retention-days: 30

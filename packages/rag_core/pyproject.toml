@@ -1,0 +1,50 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "rag-core"
+version = "0.1.0"
+description = "Domain-agnostic hybrid RAG core for real-time multilingual voice and avatar agents"
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic-settings>=2.6",
+    "pyyaml>=6.0",
+    "rank-bm25>=0.2.2",
+    "numpy>=1.26",
+    "fastembed>=0.5",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.9",
+    "mypy>=1.14",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/rag_core"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "B", "A", "C4", "UP", "SIM", "RUF"]
+ignore = ["E501"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unused_configs = true
+
+[[tool.mypy.overrides]]
+module = ["yaml", "rank_bm25"]
+ignore_missing_imports = true

@@ -1,0 +1,8 @@
+[project]
+name = "voice-rag-bench"
+version = "0.1.0"
+description = "Monorepo root manifest for LiveKit Cloud remote agent builds"
+requires-python = ">=3.12, <3.15"
+dependencies = [
+    "livekit-agents~=1.8",
+]

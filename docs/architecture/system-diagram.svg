@@ -1,0 +1,412 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 820" width="1400" height="820" role="img" aria-labelledby="diagram-title diagram-desc">
+  <title id="diagram-title">voice-rag-bench System Architecture</title>
+  <desc id="diagram-desc">Real-time bilingual Voice and Avatar RAG architecture showing Next.js Browser client, /api/token guard, LiveKit Cloud SFU ap-south, optional 90s-capped Tavus CVI avatar, Python Voice Agent Worker (Deepgram Nova-3 Multi, packages/rag_core Hybrid Dense+BM25+RRF under 7ms, Gemini 3.5 Flash-Lite, ElevenLabs v4 Alexandra), WebRTC DataChannel sideband (rag.citations, rag.telemetry, rag.status), services/pipecat_parity, and the GitHub Actions 100-question bilingual eval loop.</desc>
+
+  <defs>
+    <style>
+      .sans { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+      .mono { font-family: "JetBrains Mono", "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", monospace; }
+    </style>
+
+    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070B14" />
+      <stop offset="50%" stop-color="#09101F" />
+      <stop offset="100%" stop-color="#060A12" />
+    </linearGradient>
+
+    <radialGradient id="glow-indigo" cx="46%" cy="22%" r="42%">
+      <stop offset="0%" stop-color="#6366F1" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#6366F1" stop-opacity="0" />
+    </radialGradient>
+
+    <radialGradient id="glow-emerald" cx="50%" cy="76%" r="42%">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0" />
+    </radialGradient>
+
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1E293B" stroke-width="0.75" stroke-opacity="0.32" />
+    </pattern>
+
+    <!-- Directional Arrow Markers -->
+    <marker id="arrow-sky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#38BDF8" />
+    </marker>
+    <marker id="arrow-sky-rev" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 9 1.5 L 1.5 5 L 9 8.5 z" fill="#38BDF8" />
+    </marker>
+
+    <marker id="arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#22D3EE" />
+    </marker>
+
+    <marker id="arrow-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#818CF8" />
+    </marker>
+    <marker id="arrow-indigo-rev" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 9 1.5 L 1.5 5 L 9 8.5 z" fill="#818CF8" />
+    </marker>
+
+    <marker id="arrow-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#FB7185" />
+    </marker>
+    <marker id="arrow-rose-rev" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 9 1.5 L 1.5 5 L 9 8.5 z" fill="#FB7185" />
+    </marker>
+
+    <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#34D399" />
+    </marker>
+
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#FBBF24" />
+    </marker>
+
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#94A3B8" />
+    </marker>
+    <marker id="arrow-slate-rev" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 9 1.5 L 1.5 5 L 9 8.5 z" fill="#94A3B8" />
+    </marker>
+  </defs>
+
+  <!-- Canvas Background -->
+  <rect width="1400" height="820" fill="url(#bg-grad)" />
+  <rect width="1400" height="820" fill="url(#grid)" />
+  <rect width="1400" height="820" fill="url(#glow-indigo)" />
+  <rect width="1400" height="820" fill="url(#glow-emerald)" />
+
+  <!-- Header -->
+  <g id="header">
+    <text x="36" y="38" class="sans" font-size="20" font-weight="700" fill="#F8FAFC">
+      voice-rag-bench
+      <tspan dx="10" fill="#38BDF8" font-weight="600">System Architecture</tspan>
+    </text>
+    <text x="36" y="58" class="sans" font-size="12" fill="#94A3B8">
+      Domain-agnostic multilingual Voice &amp; Avatar RAG benchmarking platform · LiveKit Agents &amp; Pipecat parity over shared packages/rag_core
+    </text>
+
+    <!-- Header Badges -->
+    <rect x="978" y="25" width="130" height="26" rx="13" fill="#0B1B18" stroke="#10B981" stroke-opacity="0.55" stroke-width="1" />
+    <text x="1043" y="42" text-anchor="middle" class="mono" font-size="11" font-weight="600" fill="#6EE7B7">EN · HI · Hinglish</text>
+
+    <rect x="1118" y="25" width="122" height="26" rx="13" fill="#13162D" stroke="#818CF8" stroke-opacity="0.55" stroke-width="1" />
+    <text x="1179" y="42" text-anchor="middle" class="mono" font-size="11" font-weight="600" fill="#C7D2FE">180s Session Cap</text>
+
+    <rect x="1250" y="25" width="114" height="26" rx="13" fill="#1C1509" stroke="#F59E0B" stroke-opacity="0.55" stroke-width="1" />
+    <text x="1307" y="42" text-anchor="middle" class="mono" font-size="11" font-weight="600" fill="#FDE68A">16-Doc Pack</text>
+
+    <line x1="36" y1="72" x2="1364" y2="72" stroke="#1E293B" stroke-width="1" />
+  </g>
+
+  <!-- =================================================================== -->
+  <!-- ZONE 1: REAL-TIME VOICE, AVATAR & WEBRTC PLANE (y = 84 .. 418)      -->
+  <!-- =================================================================== -->
+
+  <!-- Box A: Browser Client (Next.js 15) -->
+  <g id="browser-client">
+    <rect x="36" y="88" width="290" height="166" rx="12" fill="#0F172A" stroke="#38BDF8" stroke-opacity="0.65" stroke-width="1.5" />
+    <rect x="36" y="88" width="290" height="4" rx="2" fill="#38BDF8" />
+
+    <text x="52" y="111" class="mono" font-size="10" font-weight="700" letter-spacing="0.8" fill="#38BDF8">CLIENT · WEB</text>
+    <rect x="242" y="97" width="68" height="20" rx="5" fill="#0C2233" stroke="#38BDF8" stroke-opacity="0.4" stroke-width="1" />
+    <text x="276" y="111" text-anchor="middle" class="mono" font-size="10" font-weight="600" fill="#7DD3FC">Next.js 15</text>
+
+    <text x="52" y="132" class="sans" font-size="14" font-weight="700" fill="#F8FAFC">Browser App &amp; Live HUD</text>
+
+    <rect x="52" y="144" width="258" height="24" rx="6" fill="#131F36" stroke="#1E293B" stroke-width="1" />
+    <text x="62" y="160" class="mono" font-size="10.5" font-weight="700" fill="#38BDF8">/</text>
+    <text x="80" y="160" class="sans" font-size="11.5" fill="#E2E8F0">Voice &amp; Avatar Playground</text>
+
+    <rect x="52" y="172" width="258" height="24" rx="6" fill="#131F36" stroke="#1E293B" stroke-width="1" />
+    <text x="62" y="188" class="mono" font-size="10.5" font-weight="700" fill="#38BDF8">/benchmarks</text>
+    <text x="152" y="188" class="sans" font-size="11.5" fill="#E2E8F0">16-Stack Latency &amp; COGS</text>
+
+    <rect x="52" y="200" width="258" height="24" rx="6" fill="#131F36" stroke="#1E293B" stroke-width="1" />
+    <text x="62" y="216" class="mono" font-size="10.5" font-weight="700" fill="#38BDF8">/evals</text>
+    <text x="112" y="216" class="sans" font-size="11.5" fill="#E2E8F0">100-Q Bilingual Eval Explorer</text>
+
+    <text x="52" y="242" class="mono" font-size="10" fill="#7DD3FC">HUD: Citations · Waterfall · Avatar Status</text>
+  </g>
+
+  <!-- Connector: Browser <-> /api/token -->
+  <g id="conn-browser-token">
+    <line x1="181" y1="260" x2="181" y2="302" stroke="#818CF8" stroke-width="1.8" marker-start="url(#arrow-indigo-rev)" marker-end="url(#arrow-indigo)" />
+    <rect x="92" y="269" width="178" height="24" rx="12" fill="#080D1A" stroke="#818CF8" stroke-opacity="0.65" stroke-width="1" />
+    <text x="181" y="285" text-anchor="middle" class="mono" font-size="10.5" font-weight="600" fill="#C7D2FE">HTTPS POST · Mint JWT</text>
+  </g>
+
+  <!-- Box B: /api/token -->
+  <g id="api-token">
+    <rect x="36" y="308" width="290" height="110" rx="12" fill="#0F172A" stroke="#818CF8" stroke-opacity="0.65" stroke-width="1.5" />
+    <text x="52" y="329" class="mono" font-size="10" font-weight="700" letter-spacing="0.8" fill="#818CF8">AUTH &amp; QUOTA · POST /api/token</text>
+    <text x="52" y="352" class="sans" font-size="11.5" fill="#E2E8F0">• 5m short-lived JWT + agent dispatch</text>
+    <text x="52" y="373" class="sans" font-size="11.5" fill="#E2E8F0">• IP rate limit (10 req / 10 min, HTTP 429)</text>
+    <text x="52" y="394" class="sans" font-size="11.5" fill="#E2E8F0">• Daily Tavus cap (10/day → Voice-Only)</text>
+  </g>
+
+  <!-- Connectors: Browser <-> LiveKit Cloud SFU -->
+  <g id="conn-browser-sfu">
+    <!-- WebRTC Audio/Video -->
+    <line x1="332" y1="132" x2="520" y2="132" stroke="#38BDF8" stroke-width="2" marker-start="url(#arrow-sky-rev)" marker-end="url(#arrow-sky)" />
+    <rect x="352" y="114" width="148" height="36" rx="10" fill="#080D1A" stroke="#38BDF8" stroke-opacity="0.65" stroke-width="1" />
+    <text x="426" y="129" text-anchor="middle" class="sans" font-size="10.5" font-weight="700" fill="#F8FAFC">WebRTC Media</text>
+    <text x="426" y="143" text-anchor="middle" class="mono" font-size="10" fill="#7DD3FC">Audio / Video</text>
+
+    <!-- DataChannel Sideband return to Browser HUD -->
+    <line x1="526" y1="208" x2="332" y2="208" stroke="#22D3EE" stroke-width="2" stroke-dasharray="6,4" marker-end="url(#arrow-cyan)" />
+    <rect x="339" y="180" width="174" height="56" rx="10" fill="#080D1A" stroke="#22D3EE" stroke-opacity="0.7" stroke-width="1.2" />
+    <text x="426" y="196" text-anchor="middle" class="sans" font-size="10.5" font-weight="700" fill="#22D3EE">WebRTC DataChannel</text>
+    <text x="426" y="212" text-anchor="middle" class="mono" font-size="10" font-weight="600" fill="#E2E8F0">rag.citations</text>
+    <text x="426" y="227" text-anchor="middle" class="mono" font-size="9.5" fill="#94A3B8">rag.telemetry · rag.status</text>
+  </g>
+
+  <!-- Box C: LiveKit Cloud SFU (ap-south) -->
+  <g id="livekit-sfu">
+    <rect x="526" y="88" width="276" height="166" rx="12" fill="#0F172A" stroke="#818CF8" stroke-opacity="0.75" stroke-width="1.5" />
+    <rect x="526" y="88" width="276" height="4" rx="2" fill="#818CF8" />
+
+    <text x="542" y="111" class="mono" font-size="10" font-weight="700" letter-spacing="0.8" fill="#818CF8">WEBRTC SFU</text>
+    <rect x="708" y="97" width="78" height="20" rx="5" fill="#171A38" stroke="#818CF8" stroke-opacity="0.55" stroke-width="1" />
+    <text x="747" y="111" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#C7D2FE">ap-south</text>
+
+    <text x="542" y="133" class="sans" font-size="14.5" font-weight="700" fill="#F8FAFC">LiveKit Cloud SFU</text>
+    <text x="542" y="151" class="sans" font-size="11.5" fill="#94A3B8">Media router &amp; DataChannel relay</text>
+
+    <rect x="542" y="164" width="244" height="23" rx="6" fill="#131F36" stroke="#1E293B" stroke-width="1" />
+    <text x="552" y="179" class="sans" font-size="11" fill="#E2E8F0">• Audio/video track pub-sub</text>
+
+    <rect x="542" y="191" width="244" height="23" rx="6" fill="#131F36" stroke="#1E293B" stroke-width="1" />
+    <text x="552" y="206" class="sans" font-size="11" fill="#E2E8F0">• Reliable DataChannel topic relay</text>
+
+    <rect x="542" y="218" width="244" height="23" rx="6" fill="#131F36" stroke="#1E293B" stroke-width="1" />
+    <text x="552" y="233" class="sans" font-size="11" fill="#E2E8F0">• Room dispatch + 180s session guard</text>
+  </g>
+
+  <!-- Connector: LiveKit Cloud SFU <-> Tavus CVI Avatar -->
+  <g id="conn-sfu-tavus">
+    <line x1="664" y1="260" x2="664" y2="302" stroke="#FB7185" stroke-width="1.8" marker-start="url(#arrow-rose-rev)" marker-end="url(#arrow-rose)" />
+    <rect x="570" y="269" width="188" height="24" rx="12" fill="#080D1A" stroke="#FB7185" stroke-opacity="0.65" stroke-width="1" />
+    <text x="664" y="285" text-anchor="middle" class="mono" font-size="10.5" font-weight="600" fill="#FDA4AF">Audio ↔ Lip-Sync Video</text>
+  </g>
+
+  <!-- Box D: Optional Tavus CVI Avatar -->
+  <g id="tavus-avatar">
+    <rect x="526" y="308" width="276" height="110" rx="12" fill="#0F172A" stroke="#FB7185" stroke-opacity="0.65" stroke-width="1.5" />
+
+    <text x="542" y="329" class="mono" font-size="10" font-weight="700" letter-spacing="0.8" fill="#FB7185">OPTIONAL AVATAR</text>
+    <rect x="728" y="315" width="58" height="20" rx="5" fill="#2A121C" stroke="#FB7185" stroke-opacity="0.5" stroke-width="1" />
+    <text x="757" y="329" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#FDA4AF">OPT-IN</text>
+
+    <text x="542" y="350" class="sans" font-size="14" font-weight="700" fill="#F8FAFC">Tavus CVI Avatar</text>
+    <text x="542" y="373" class="sans" font-size="11.5" fill="#E2E8F0">• 90s hard cap (MAX_AVATAR_SECONDS)</text>
+    <text x="542" y="394" class="sans" font-size="11.5" fill="#E2E8F0">• 10s timeout → Voice-Only fallback</text>
+  </g>
+
+  <!-- Connectors: LiveKit Cloud SFU <-> Python Voice Agent Worker -->
+  <g id="conn-sfu-worker">
+    <line x1="808" y1="132" x2="920" y2="132" stroke="#38BDF8" stroke-width="2" marker-start="url(#arrow-sky-rev)" marker-end="url(#arrow-sky)" />
+    <rect x="816" y="114" width="96" height="36" rx="10" fill="#080D1A" stroke="#38BDF8" stroke-opacity="0.65" stroke-width="1" />
+    <text x="864" y="129" text-anchor="middle" class="sans" font-size="10.5" font-weight="700" fill="#F8FAFC">WebRTC</text>
+    <text x="864" y="143" text-anchor="middle" class="mono" font-size="10" fill="#7DD3FC">Turn Audio</text>
+
+    <line x1="926" y1="208" x2="808" y2="208" stroke="#22D3EE" stroke-width="2" stroke-dasharray="6,4" marker-end="url(#arrow-cyan)" />
+    <rect x="815" y="190" width="98" height="36" rx="10" fill="#080D1A" stroke="#22D3EE" stroke-opacity="0.65" stroke-width="1" />
+    <text x="864" y="205" text-anchor="middle" class="sans" font-size="10.5" font-weight="700" fill="#22D3EE">Publish</text>
+    <text x="864" y="219" text-anchor="middle" class="mono" font-size="9.5" fill="#E2E8F0">DataChannel</text>
+  </g>
+
+  <!-- Box E: Python Voice Agent Worker -->
+  <g id="voice-agent-worker">
+    <rect x="926" y="88" width="438" height="330" rx="12" fill="#0F172A" stroke="#FBBF24" stroke-opacity="0.7" stroke-width="1.5" />
+    <rect x="926" y="88" width="438" height="4" rx="2" fill="#FBBF24" />
+
+    <text x="944" y="110" class="mono" font-size="10" font-weight="700" letter-spacing="0.8" fill="#FBBF24">PYTHON VOICE AGENT WORKER</text>
+    <rect x="1216" y="96" width="132" height="20" rx="5" fill="#241C0A" stroke="#FBBF24" stroke-opacity="0.45" stroke-width="1" />
+    <text x="1282" y="110" text-anchor="middle" class="mono" font-size="10" font-weight="600" fill="#FDE68A">agent/src/agent.py</text>
+
+    <text x="944" y="126" class="sans" font-size="11" fill="#94A3B8">Silero VAD · Prewarmed index · EN/HI/Hinglish bridge filler</text>
+
+    <!-- Stage 1: Deepgram Nova-3 Multi -->
+    <rect x="944" y="136" width="402" height="44" rx="8" fill="#131F36" stroke="#334155" stroke-width="1" />
+    <rect x="954" y="147" width="44" height="22" rx="5" fill="#172554" stroke="#60A5FA" stroke-opacity="0.55" stroke-width="1" />
+    <text x="976" y="162" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#93C5FD">STT</text>
+    <text x="1010" y="155" class="sans" font-size="12.5" font-weight="700" fill="#F8FAFC">Deepgram Nova-3 Multi</text>
+    <text x="1010" y="171" class="mono" font-size="10" fill="#94A3B8">language=multi · domain keyterm boost</text>
+
+    <line x1="1145" y1="180" x2="1145" y2="192" stroke="#FBBF24" stroke-width="1.6" marker-end="url(#arrow-amber)" />
+
+    <!-- Stage 2: packages/rag_core Hybrid Retrieval -->
+    <rect x="944" y="195" width="402" height="48" rx="8" fill="#0B1F1B" stroke="#34D399" stroke-opacity="0.8" stroke-width="1.2" />
+    <rect x="954" y="208" width="44" height="22" rx="5" fill="#064E3B" stroke="#34D399" stroke-opacity="0.6" stroke-width="1" />
+    <text x="976" y="223" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#6EE7B7">RAG</text>
+    <text x="1010" y="215" class="sans" font-size="12.5" font-weight="700" fill="#ECFDF5">packages/rag_core</text>
+    <rect x="1282" y="201" width="54" height="18" rx="4" fill="#064E3B" stroke="#34D399" stroke-opacity="0.55" stroke-width="1" />
+    <text x="1309" y="214" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#6EE7B7">&lt; 7 ms</text>
+    <text x="1010" y="232" class="mono" font-size="10" fill="#A7F3D0">Hybrid Dense + BM25 + RRF · Active-only · Guardrails</text>
+
+    <line x1="1145" y1="243" x2="1145" y2="255" stroke="#FBBF24" stroke-width="1.6" marker-end="url(#arrow-amber)" />
+
+    <!-- Stage 3: Gemini 3.5 Flash-Lite -->
+    <rect x="944" y="258" width="402" height="44" rx="8" fill="#131F36" stroke="#334155" stroke-width="1" />
+    <rect x="954" y="269" width="44" height="22" rx="5" fill="#2E1065" stroke="#A78BFA" stroke-opacity="0.55" stroke-width="1" />
+    <text x="976" y="284" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#DDD6FE">LLM</text>
+    <text x="1010" y="277" class="sans" font-size="12.5" font-weight="700" fill="#F8FAFC">Gemini 3.5 Flash-Lite</text>
+    <text x="1010" y="293" class="mono" font-size="10" fill="#94A3B8">Minimal thinking · Grounded 2–3 spoken sentences</text>
+
+    <line x1="1145" y1="302" x2="1145" y2="314" stroke="#FBBF24" stroke-width="1.6" marker-end="url(#arrow-amber)" />
+
+    <!-- Stage 4: ElevenLabs v4 (Alexandra) -->
+    <rect x="944" y="317" width="402" height="46" rx="8" fill="#131F36" stroke="#334155" stroke-width="1" />
+    <rect x="954" y="329" width="44" height="22" rx="5" fill="#3B1D0A" stroke="#FB923C" stroke-opacity="0.55" stroke-width="1" />
+    <text x="976" y="344" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#FED7AA">TTS</text>
+    <text x="1010" y="337" class="sans" font-size="12.5" font-weight="700" fill="#F8FAFC">ElevenLabs v4 (Alexandra)</text>
+    <text x="1010" y="353" class="mono" font-size="10" fill="#94A3B8">Dialogue prosody · Markdown &amp; URL sanitizer</text>
+
+    <!-- Worker Sideband Footer -->
+    <rect x="944" y="373" width="402" height="30" rx="6" fill="#081523" stroke="#22D3EE" stroke-opacity="0.35" stroke-width="1" />
+    <text x="1145" y="392" text-anchor="middle" class="mono" font-size="10" fill="#67E8F9">telemetry_bridge → rag.citations · rag.telemetry · rag.status</text>
+  </g>
+
+  <!-- =================================================================== -->
+  <!-- CORRIDOR: SHARED CORE PLUGGED INTO AGENT WORKER (y = 420 .. 496)    -->
+  <!-- =================================================================== -->
+  <g id="corridor-connector">
+    <text x="36" y="462" class="mono" font-size="10.5" font-weight="700" letter-spacing="1.1" fill="#64748B">
+      SHARED CORE, PARITY RUNTIME &amp; CONTINUOUS EVALUATION
+    </text>
+
+    <path d="M 754 496 L 754 458 L 1145 458 L 1145 424" fill="none" stroke="#34D399" stroke-width="2" marker-end="url(#arrow-emerald)" />
+    <rect x="852" y="446" width="202" height="24" rx="12" fill="#080D1A" stroke="#34D399" stroke-opacity="0.7" stroke-width="1" />
+    <text x="953" y="462" text-anchor="middle" class="mono" font-size="10.5" font-weight="600" fill="#6EE7B7">imports rag_core (prewarmed)</text>
+  </g>
+
+  <!-- =================================================================== -->
+  <!-- ZONE 2: SHARED CORE, PIPECAT PARITY & EVAL LOOP (y = 496 .. 786)    -->
+  <!-- =================================================================== -->
+
+  <!-- Box F: GitHub Actions 100-Q Bilingual Eval Loop -->
+  <g id="github-actions-eval">
+    <rect x="36" y="496" width="360" height="290" rx="12" fill="#0F172A" stroke="#A78BFA" stroke-opacity="0.7" stroke-width="1.5" />
+    <rect x="36" y="496" width="360" height="4" rx="2" fill="#A78BFA" />
+
+    <text x="52" y="519" class="mono" font-size="10" font-weight="700" letter-spacing="0.8" fill="#A78BFA">CI / EVAL LOOP · GITHUB ACTIONS</text>
+    <text x="52" y="540" class="sans" font-size="14" font-weight="700" fill="#F8FAFC">100-Question Bilingual Eval</text>
+
+    <rect x="52" y="553" width="328" height="62" rx="8" fill="#131F36" stroke="#1E293B" stroke-width="1" />
+    <text x="64" y="571" class="mono" font-size="10.5" font-weight="600" fill="#DDD6FE">weekly-eval.yml + ci.yml (ruff · pytest)</text>
+    <text x="64" y="588" class="sans" font-size="11.5" fill="#CBD5E1">eval/questions_100.jsonl (60 EN · 25 HI · 15 Hinglish)</text>
+    <text x="64" y="604" class="sans" font-size="11" fill="#94A3B8">85 answerable · 11 refusal traps · 4 injections</text>
+
+    <rect x="52" y="625" width="328" height="90" rx="8" fill="#16142C" stroke="#A78BFA" stroke-opacity="0.4" stroke-width="1" />
+    <text x="64" y="643" class="mono" font-size="10.5" font-weight="700" fill="#C4B5FD">Measured Gate · docs/eval_latest.json</text>
+    <text x="64" y="663" class="mono" font-size="10.5" fill="#F8FAFC">Recall@5: 93.5% · HitRate@5: 98.8%</text>
+    <text x="64" y="681" class="mono" font-size="10.5" fill="#6EE7B7">Archived-Filter: 100% · False Refusal: 0%</text>
+    <text x="64" y="699" class="mono" font-size="10.5" fill="#7DD3FC">Retrieval: 4.7 ms p50 / 6.8 ms p95</text>
+
+    <rect x="52" y="725" width="328" height="46" rx="8" fill="#131F36" stroke="#1E293B" stroke-width="1" />
+    <text x="64" y="744" class="mono" font-size="10.5" font-weight="600" fill="#E2E8F0">run_audio_bench.py → docs/benchmarks.json</text>
+    <text x="64" y="761" class="sans" font-size="11" fill="#94A3B8">Synced to web/data/ for /benchmarks &amp; /evals</text>
+  </g>
+
+  <!-- Connector: packages/rag_core -> GitHub Actions Eval Loop -->
+  <g id="conn-core-eval">
+    <line x1="486" y1="641" x2="402" y2="641" stroke="#34D399" stroke-width="2" marker-end="url(#arrow-emerald)" />
+    <rect x="409" y="623" width="68" height="36" rx="9" fill="#080D1A" stroke="#34D399" stroke-opacity="0.7" stroke-width="1" />
+    <text x="443" y="638" text-anchor="middle" class="sans" font-size="10" font-weight="700" fill="#6EE7B7">imports</text>
+    <text x="443" y="651" text-anchor="middle" class="mono" font-size="10" fill="#ECFDF5">rag_core</text>
+  </g>
+
+  <!-- Box G: Shared packages/rag_core Engine -->
+  <g id="shared-rag-core">
+    <rect x="486" y="496" width="420" height="290" rx="12" fill="#0A1917" stroke="#34D399" stroke-opacity="0.85" stroke-width="2" />
+    <rect x="486" y="496" width="420" height="4" rx="2" fill="#34D399" />
+
+    <text x="504" y="519" class="mono" font-size="10" font-weight="700" letter-spacing="0.8" fill="#34D399">SHARED CORE ENGINE</text>
+    <rect x="742" y="505" width="146" height="20" rx="5" fill="#064E3B" stroke="#34D399" stroke-opacity="0.55" stroke-width="1" />
+    <text x="815" y="519" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#A7F3D0">100% domain-agnostic</text>
+
+    <text x="504" y="541" class="mono" font-size="14.5" font-weight="700" fill="#ECFDF5">packages/rag_core/</text>
+
+    <!-- 2x2 module cards -->
+    <rect x="504" y="555" width="186" height="94" rx="8" fill="#0F2420" stroke="#1E3A34" stroke-width="1" />
+    <text x="516" y="575" class="mono" font-size="11.5" font-weight="700" fill="#6EE7B7">chunker.py</text>
+    <text x="516" y="595" class="sans" font-size="11" fill="#D1FAE5">• YAML frontmatter</text>
+    <text x="516" y="613" class="sans" font-size="11" fill="#D1FAE5">• Table-aware splitter</text>
+    <text x="516" y="631" class="sans" font-size="11" fill="#D1FAE5">• Preserves full MD tables</text>
+
+    <rect x="702" y="555" width="186" height="94" rx="8" fill="#0F2420" stroke="#1E3A34" stroke-width="1" />
+    <text x="714" y="575" class="mono" font-size="11.5" font-weight="700" fill="#6EE7B7">retriever.py</text>
+    <text x="714" y="595" class="sans" font-size="11" fill="#D1FAE5">• MiniLM-L12-v2 + BM25</text>
+    <text x="714" y="613" class="sans" font-size="11" fill="#D1FAE5">• RRF (k=60) · &lt;7ms p95</text>
+    <text x="714" y="631" class="sans" font-size="11" fill="#D1FAE5">• Filters status: archived</text>
+
+    <rect x="504" y="661" width="186" height="94" rx="8" fill="#0F2420" stroke="#1E3A34" stroke-width="1" />
+    <text x="516" y="681" class="mono" font-size="11.5" font-weight="700" fill="#6EE7B7">guardrails.py</text>
+    <text x="516" y="701" class="sans" font-size="11" fill="#D1FAE5">• Prompt-injection gate</text>
+    <text x="516" y="719" class="sans" font-size="11" fill="#D1FAE5">• Low-confidence refusal</text>
+    <text x="516" y="737" class="sans" font-size="11" fill="#D1FAE5">• Grounded context assembly</text>
+
+    <rect x="702" y="661" width="186" height="94" rx="8" fill="#0F2420" stroke="#1E3A34" stroke-width="1" />
+    <text x="714" y="681" class="mono" font-size="11.5" font-weight="700" fill="#6EE7B7">voice &amp; telemetry</text>
+    <text x="714" y="701" class="sans" font-size="11" fill="#D1FAE5">• 2–3 spoken sentences max</text>
+    <text x="714" y="719" class="sans" font-size="11" fill="#D1FAE5">• Zero raw Markdown/URLs</text>
+    <text x="714" y="737" class="sans" font-size="11" fill="#D1FAE5">• Per-hop ms, USD &amp; Settings</text>
+
+    <text x="696" y="774" text-anchor="middle" class="sans" font-size="11" fill="#6EE7B7">
+      Single source of truth · zero duplicated RAG, guardrail, or telemetry logic
+    </text>
+  </g>
+
+  <!-- Connector: packages/rag_core -> services/pipecat_parity -->
+  <g id="conn-core-pipecat">
+    <line x1="906" y1="568" x2="990" y2="568" stroke="#34D399" stroke-width="2" marker-end="url(#arrow-emerald)" />
+    <rect x="915" y="550" width="68" height="36" rx="9" fill="#080D1A" stroke="#34D399" stroke-opacity="0.7" stroke-width="1" />
+    <text x="949" y="565" text-anchor="middle" class="sans" font-size="10" font-weight="700" fill="#6EE7B7">imports</text>
+    <text x="949" y="578" text-anchor="middle" class="mono" font-size="10" fill="#ECFDF5">rag_core</text>
+  </g>
+
+  <!-- Connector: data/packs/pacific_crest_uni -> packages/rag_core -->
+  <g id="conn-pack-core">
+    <line x1="996" y1="722" x2="912" y2="722" stroke="#FBBF24" stroke-width="2" marker-end="url(#arrow-amber)" />
+    <rect x="917" y="704" width="68" height="36" rx="9" fill="#080D1A" stroke="#FBBF24" stroke-opacity="0.65" stroke-width="1" />
+    <text x="951" y="719" text-anchor="middle" class="sans" font-size="10" font-weight="700" fill="#FDE68A">loads</text>
+    <text x="951" y="732" text-anchor="middle" class="mono" font-size="10" fill="#FEF3C7">16 docs</text>
+  </g>
+
+  <!-- Box H: services/pipecat_parity -->
+  <g id="pipecat-parity">
+    <rect x="996" y="496" width="368" height="146" rx="12" fill="#0F172A" stroke="#38BDF8" stroke-opacity="0.65" stroke-width="1.5" />
+    <rect x="996" y="496" width="368" height="4" rx="2" fill="#38BDF8" />
+
+    <text x="1014" y="519" class="mono" font-size="10" font-weight="700" letter-spacing="0.8" fill="#38BDF8">PARITY RUNTIME · PIPECAT</text>
+    <text x="1014" y="540" class="mono" font-size="13" font-weight="700" fill="#F8FAFC">services/pipecat_parity/runner.py</text>
+
+    <text x="1014" y="563" class="sans" font-size="11.5" fill="#E2E8F0">• PipelineWorker + RagGuardrailProcessor</text>
+    <text x="1014" y="584" class="sans" font-size="11.5" fill="#E2E8F0">• Deepgram Nova-3/Flux · Gemini · ElevenLabs</text>
+    <text x="1014" y="605" class="sans" font-size="11.5" fill="#E2E8F0">• Emits identical rag_core TurnTelemetry</text>
+    <text x="1014" y="626" class="sans" font-size="11.5" fill="#94A3B8">• Portability parity (+17 ms avg p50 vs LiveKit)</text>
+  </g>
+
+  <!-- Box I: data/packs/pacific_crest_uni -->
+  <g id="knowledge-pack">
+    <rect x="996" y="658" width="368" height="128" rx="12" fill="#0F172A" stroke="#F59E0B" stroke-opacity="0.65" stroke-width="1.5" />
+    <text x="1014" y="680" class="mono" font-size="10" font-weight="700" letter-spacing="0.8" fill="#FBBF24">DOMAIN KNOWLEDGE PACK</text>
+    <text x="1014" y="701" class="mono" font-size="13" font-weight="700" fill="#F8FAFC">data/packs/pacific_crest_uni/</text>
+
+    <text x="1014" y="725" class="sans" font-size="11.5" fill="#E2E8F0">• 16 Markdown docs (2027 active · 2026 archived)</text>
+    <text x="1014" y="746" class="sans" font-size="11.5" fill="#E2E8F0">• Tuition tables, CGPA maps, visas, glossary</text>
+    <text x="1014" y="767" class="sans" font-size="11.5" fill="#94A3B8">• Swappable via KNOWLEDGE_PACK_PATH</text>
+  </g>
+
+  <!-- Footer -->
+  <g id="footer">
+    <text x="36" y="808" class="mono" font-size="10.5" fill="#64748B">
+      voice-rag-bench · LiveKit Agents (~1.8) + Pipecat Parity · Validated via rag_core.config.Settings
+    </text>
+    <text x="1364" y="808" text-anchor="end" class="mono" font-size="10.5" fill="#64748B">
+      1400 × 820 Architecture Spec
+    </text>
+  </g>
+</svg>

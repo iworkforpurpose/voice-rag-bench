@@ -1,0 +1,928 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-24T20:36:11.538664+00:00",
+  "mode": "offline",
+  "rag_embedder": "deterministic_hash",
+  "knowledge_pack": "data/packs/pacific_crest_uni",
+  "assumptions": {
+    "turns_per_minute": 3.0,
+    "avg_input_tokens_per_turn": 1200,
+    "avg_output_tokens_per_turn": 120,
+    "avg_tts_chars_per_turn": 320,
+    "pricing_source": "rag_core.telemetry.DEFAULT_PRICING",
+    "cloud_hops_source": "deterministic_reference_profile",
+    "rag_hops_source": "measured_local_hybrid_rag"
+  },
+  "queries": [
+    {
+      "id": "q1_en_tuition",
+      "language": "en",
+      "category": "tuition_table",
+      "query": "What are the 2027 annual tuition fees for MSc Data Science and AI?",
+      "rag_ms": 0.199,
+      "low_confidence": false,
+      "include_archived": false,
+      "top_doc_id": "pcu-02-msc-data-science-ai"
+    },
+    {
+      "id": "q2_en_nursing",
+      "language": "en",
+      "category": "english_proficiency",
+      "query": "What is the minimum IELTS score for Bachelor of Nursing AHPRA registration?",
+      "rag_ms": 0.165,
+      "low_confidence": false,
+      "include_archived": false,
+      "top_doc_id": "pcu-03-bachelor-nursing-ahpra"
+    },
+    {
+      "id": "q3_hinglish_fees",
+      "language": "hinglish",
+      "category": "bilingual_hinglish",
+      "query": "MSc Data Science ki 2027 fees aur merit scholarship kitni hai?",
+      "rag_ms": 0.203,
+      "low_confidence": false,
+      "include_archived": false,
+      "top_doc_id": "pcu-02-msc-data-science-ai"
+    },
+    {
+      "id": "q4_hi_visa",
+      "language": "hi",
+      "category": "bilingual_hindi",
+      "query": "\u0905\u0902\u0924\u0930\u094d\u0930\u093e\u0937\u094d\u091f\u094d\u0930\u0940\u092f \u091b\u093e\u0924\u094d\u0930\u094b\u0902 \u0915\u0947 \u0932\u093f\u090f Subclass 500 \u0935\u0940\u091c\u093c\u093e \u0914\u0930 OSHC \u0928\u093f\u092f\u092e \u0915\u094d\u092f\u093e \u0939\u0948\u0902?",
+      "rag_ms": 0.216,
+      "low_confidence": false,
+      "include_archived": false,
+      "top_doc_id": "pcu-12-student-visa-500-guidance"
+    },
+    {
+      "id": "q5_en_archived",
+      "language": "en",
+      "category": "archived_filter",
+      "query": "What were the 2026 archived tuition fees for MBA Global Business?",
+      "rag_ms": 0.157,
+      "low_confidence": false,
+      "include_archived": true,
+      "top_doc_id": "pcu-07-tuition-fees-2026-archived"
+    }
+  ],
+  "configurations": [
+    {
+      "id": "livekit__deepgram-nova-3-multi__elevenlabs-flash-v2.5__voice_only",
+      "label": "LiveKit Agents \u00b7 Deepgram Nova-3 Multi \u00b7 ElevenLabs Flash v2.5 \u00b7 Voice-Only",
+      "orchestration": "livekit",
+      "orchestration_label": "LiveKit Agents",
+      "asr": "deepgram-nova-3-multi",
+      "asr_label": "Deepgram Nova-3 Multi",
+      "tts": "elevenlabs-flash-v2.5",
+      "tts_model": "eleven_flash_v2_5",
+      "tts_label": "ElevenLabs Flash v2.5",
+      "mode": "voice_only",
+      "mode_label": "Voice-Only",
+      "provider_stack": {
+        "stt": "deepgram-nova-3-multi",
+        "llm": "gemini-flash",
+        "tts": "elevenlabs-flash-v2.5",
+        "runtime": "livekit-cloud",
+        "avatar": "none"
+      },
+      "latency_p50_ms": {
+        "eot_ms": 195.0,
+        "asr_ms": 135.0,
+        "rag_ms": 0.199,
+        "llm_ttft_ms": 230.0,
+        "tts_ttfb_ms": 155.0,
+        "avatar_sync_ms": 0.0,
+        "e2e_ms": 715.203
+      },
+      "latency_p95_ms": {
+        "eot_ms": 230.0,
+        "asr_ms": 161.6,
+        "rag_ms": 0.213,
+        "llm_ttft_ms": 279.0,
+        "tts_ttfb_ms": 186.4,
+        "avatar_sync_ms": 0.0,
+        "e2e_ms": 857.169
+      },
+      "cost_per_minute_usd": 0.087704,
+      "cost_breakdown_per_minute_usd": {
+        "stt": 0.0052,
+        "llm": 0.000504,
+        "tts": 0.072,
+        "runtime": 0.01,
+        "avatar": 0.0,
+        "total": 0.087704
+      },
+      "samples_count": 5,
+      "data_source": "offline"
+    },
+    {
+      "id": "livekit__deepgram-nova-3-multi__elevenlabs-flash-v2.5__avatar",
+      "label": "LiveKit Agents \u00b7 Deepgram Nova-3 Multi \u00b7 ElevenLabs Flash v2.5 \u00b7 Tavus CVI Avatar",
+      "orchestration": "livekit",
+      "orchestration_label": "LiveKit Agents",
+      "asr": "deepgram-nova-3-multi",
+      "asr_label": "Deepgram Nova-3 Multi",
+      "tts": "elevenlabs-flash-v2.5",
+      "tts_model": "eleven_flash_v2_5",
+      "tts_label": "ElevenLabs Flash v2.5",
+      "mode": "avatar",
+      "mode_label": "Tavus CVI Avatar",
+      "provider_stack": {
+        "stt": "deepgram-nova-3-multi",
+        "llm": "gemini-flash",
+        "tts": "elevenlabs-flash-v2.5",
+        "runtime": "livekit-cloud",
+        "avatar": "tavus-cvi"
+      },
+      "latency_p50_ms": {
+        "eot_ms": 195.0,
+        "asr_ms": 135.0,
+        "rag_ms": 0.199,
+        "llm_ttft_ms": 230.0,
+        "tts_ttfb_ms": 155.0,
+        "avatar_sync_ms": 96.0,
+        "e2e_ms": 811.203
+      },
+      "latency_p95_ms": {
+        "eot_ms": 230.0,
+        "asr_ms": 161.6,
+        "rag_ms": 0.213,
+        "llm_ttft_ms": 279.0,
+        "tts_ttfb_ms": 186.4,
+        "avatar_sync_ms": 124.8,
+        "e2e_ms": 981.969
+      },
+      "cost_per_minute_usd": 0.437704,
+      "cost_breakdown_per_minute_usd": {
+        "stt": 0.0052,
+        "llm": 0.000504,
+        "tts": 0.072,
+        "runtime": 0.01,
+        "avatar": 0.35,
+        "total": 0.437704
+      },
+      "samples_count": 5,
+      "data_source": "offline"
+    },
+    {
+      "id": "livekit__deepgram-nova-3-multi__elevenlabs-v4__voice_only",
+      "label": "LiveKit Agents \u00b7 Deepgram Nova-3 Multi \u00b7 ElevenLabs v4 \u00b7 Voice-Only",
+      "orchestration": "livekit",
+      "orchestration_label": "LiveKit Agents",
+      "asr": "deepgram-nova-3-multi",
+      "asr_label": "Deepgram Nova-3 Multi",
+      "tts": "elevenlabs-v4",
+      "tts_model": "eleven_v4",
+      "tts_label": "ElevenLabs v4",
+      "mode": "voice_only",
+      "mode_label": "Voice-Only",
+      "provider_stack": {
+        "stt": "deepgram-nova-3-multi",
+        "llm": "gemini-flash",
+        "tts": "elevenlabs-v4",
+        "runtime": "livekit-cloud",
+        "avatar": "none"
+      },
+      "latency_p50_ms": {
+        "eot_ms": 195.0,
+        "asr_ms": 135.0,
+        "rag_ms": 0.199,
+        "llm_ttft_ms": 230.0,
+        "tts_ttfb_ms": 242.0,
+        "avatar_sync_ms": 0.0,
+        "e2e_ms": 802.203
+      },
+      "latency_p95_ms": {
+        "eot_ms": 230.0,
+        "asr_ms": 161.6,
+        "rag_ms": 0.213,
+        "llm_ttft_ms": 279.0,
+        "tts_ttfb_ms": 292.0,
+        "avatar_sync_ms": 0.0,
+        "e2e_ms": 962.769
+      },
+      "cost_per_minute_usd": 0.111704,
+      "cost_breakdown_per_minute_usd": {
+        "stt": 0.0052,
+        "llm": 0.000504,
+        "tts": 0.096,
+        "runtime": 0.01,
+        "avatar": 0.0,
+        "total": 0.111704
+      },
+      "samples_count": 5,
+      "data_source": "offline"
+    },
+    {
+      "id": "livekit__deepgram-nova-3-multi__elevenlabs-v4__avatar",
+      "label": "LiveKit Agents \u00b7 Deepgram Nova-3 Multi \u00b7 ElevenLabs v4 \u00b7 Tavus CVI Avatar",
+      "orchestration": "livekit",
+      "orchestration_label": "LiveKit Agents",
+      "asr": "deepgram-nova-3-multi",
+      "asr_label": "Deepgram Nova-3 Multi",
+      "tts": "elevenlabs-v4",
+      "tts_model": "eleven_v4",
+      "tts_label": "ElevenLabs v4",
+      "mode": "avatar",
+      "mode_label": "Tavus CVI Avatar",
+      "provider_stack": {
+        "stt": "deepgram-nova-3-multi",
+        "llm": "gemini-flash",
+        "tts": "elevenlabs-v4",
+        "runtime": "livekit-cloud",
+        "avatar": "tavus-cvi"
+      },
+      "latency_p50_ms": {
+        "eot_ms": 195.0,
+        "asr_ms": 135.0,
+        "rag_ms": 0.199,
+        "llm_ttft_ms": 230.0,
+        "tts_ttfb_ms": 242.0,
+        "avatar_sync_ms": 96.0,
+        "e2e_ms": 898.203
+      },
+      "latency_p95_ms": {
+        "eot_ms": 230.0,
+        "asr_ms": 161.6,
+        "rag_ms": 0.213,
+        "llm_ttft_ms": 279.0,
+        "tts_ttfb_ms": 292.0,
+        "avatar_sync_ms": 124.8,
+        "e2e_ms": 1087.569
+      },
+      "cost_per_minute_usd": 0.461704,
+      "cost_breakdown_per_minute_usd": {
+        "stt": 0.0052,
+        "llm": 0.000504,
+        "tts": 0.096,
+        "runtime": 0.01,
+        "avatar": 0.35,
+        "total": 0.461704
+      },
+      "samples_count": 5,
+      "data_source": "offline"
+    },
+    {
+      "id": "livekit__deepgram-flux-multi__elevenlabs-flash-v2.5__voice_only",
+      "label": "LiveKit Agents \u00b7 Deepgram Flux Multi \u00b7 ElevenLabs Flash v2.5 \u00b7 Voice-Only",
+      "orchestration": "livekit",
+      "orchestration_label": "LiveKit Agents",
+      "asr": "deepgram-flux-multi",
+      "asr_label": "Deepgram Flux Multi",
+      "tts": "elevenlabs-flash-v2.5",
+      "tts_model": "eleven_flash_v2_5",
+      "tts_label": "ElevenLabs Flash v2.5",
+      "mode": "voice_only",
+      "mode_label": "Voice-Only",
+      "provider_stack": {
+        "stt": "deepgram-flux-multi",
+        "llm": "gemini-flash",
+        "tts": "elevenlabs-flash-v2.5",
+        "runtime": "livekit-cloud",
+        "avatar": "none"
+      },
+      "latency_p50_ms": {
+        "eot_ms": 140.0,
+        "asr_ms": 122.0,
+        "rag_ms": 0.199,
+        "llm_ttft_ms": 230.0,
+        "tts_ttfb_ms": 155.0,
+        "avatar_sync_ms": 0.0,
+        "e2e_ms": 647.203
+      },
+      "latency_p95_ms": {
+        "eot_ms": 164.8,
+        "asr_ms": 145.2,
+        "rag_ms": 0.213,
+        "llm_ttft_ms": 279.0,
+        "tts_ttfb_ms": 186.4,
+        "avatar_sync_ms": 0.0,
+        "e2e_ms": 775.569
+      },
+      "cost_per_minute_usd": 0.089004,
+      "cost_breakdown_per_minute_usd": {
+        "stt": 0.0065,
+        "llm": 0.000504,
+        "tts": 0.072,
+        "runtime": 0.01,
+        "avatar": 0.0,
+        "total": 0.089004
+      },
+      "samples_count": 5,
+      "data_source": "offline"
+    },
+    {
+      "id": "livekit__deepgram-flux-multi__elevenlabs-flash-v2.5__avatar",
+      "label": "LiveKit Agents \u00b7 Deepgram Flux Multi \u00b7 ElevenLabs Flash v2.5 \u00b7 Tavus CVI Avatar",
+      "orchestration": "livekit",
+      "orchestration_label": "LiveKit Agents",
+      "asr": "deepgram-flux-multi",
+      "asr_label": "Deepgram Flux Multi",
+      "tts": "elevenlabs-flash-v2.5",
+      "tts_model": "eleven_flash_v2_5",
+      "tts_label": "ElevenLabs Flash v2.5",
+      "mode": "avatar",
+      "mode_label": "Tavus CVI Avatar",
+      "provider_stack": {
+        "stt": "deepgram-flux-multi",
+        "llm": "gemini-flash",
+        "tts": "elevenlabs-flash-v2.5",
+        "runtime": "livekit-cloud",
+        "avatar": "tavus-cvi"
+      },
+      "latency_p50_ms": {
+        "eot_ms": 140.0,
+        "asr_ms": 122.0,
+        "rag_ms": 0.199,
+        "llm_ttft_ms": 230.0,
+        "tts_ttfb_ms": 155.0,
+        "avatar_sync_ms": 96.0,
+        "e2e_ms": 743.203
+      },
+      "latency_p95_ms": {
+        "eot_ms": 164.8,
+        "asr_ms": 145.2,
+        "rag_ms": 0.213,
+        "llm_ttft_ms": 279.0,
+        "tts_ttfb_ms": 186.4,
+        "avatar_sync_ms": 124.8,
+        "e2e_ms": 900.369
+      },
+      "cost_per_minute_usd": 0.439004,
+      "cost_breakdown_per_minute_usd": {
+        "stt": 0.0065,
+        "llm": 0.000504,
+        "tts": 0.072,
+        "runtime": 0.01,
+        "avatar": 0.35,
+        "total": 0.439004
+      },
+      "samples_count": 5,
+      "data_source": "offline"
+    },
+    {
+      "id": "livekit__deepgram-flux-multi__elevenlabs-v4__voice_only",
+      "label": "LiveKit Agents \u00b7 Deepgram Flux Multi \u00b7 ElevenLabs v4 \u00b7 Voice-Only",
+      "orchestration": "livekit",
+      "orchestration_label": "LiveKit Agents",
+      "asr": "deepgram-flux-multi",
+      "asr_label": "Deepgram Flux Multi",
+      "tts": "elevenlabs-v4",
+      "tts_model": "eleven_v4",
+      "tts_label": "ElevenLabs v4",
+      "mode": "voice_only",
+      "mode_label": "Voice-Only",
+      "provider_stack": {
+        "stt": "deepgram-flux-multi",
+        "llm": "gemini-flash",
+        "tts": "elevenlabs-v4",
+        "runtime": "livekit-cloud",
+        "avatar": "none"
+      },
+      "latency_p50_ms": {
+        "eot_ms": 140.0,
+        "asr_ms": 122.0,
+        "rag_ms": 0.199,
+        "llm_ttft_ms": 230.0,
+        "tts_ttfb_ms": 242.0,
+        "avatar_sync_ms": 0.0,
+        "e2e_ms": 734.203
+      },
+      "latency_p95_ms": {
+        "eot_ms": 164.8,
+        "asr_ms": 145.2,
+        "rag_ms": 0.213,
+        "llm_ttft_ms": 279.0,
+        "tts_ttfb_ms": 292.0,
+        "avatar_sync_ms": 0.0,
+        "e2e_ms": 881.169
+      },
+      "cost_per_minute_usd": 0.113004,
+      "cost_breakdown_per_minute_usd": {
+        "stt": 0.0065,
+        "llm": 0.000504,
+        "tts": 0.096,
+        "runtime": 0.01,
+        "avatar": 0.0,
+        "total": 0.113004
+      },
+      "samples_count": 5,
+      "data_source": "offline"
+    },
+    {
+      "id": "livekit__deepgram-flux-multi__elevenlabs-v4__avatar",
+      "label": "LiveKit Agents \u00b7 Deepgram Flux Multi \u00b7 ElevenLabs v4 \u00b7 Tavus CVI Avatar",
+      "orchestration": "livekit",
+      "orchestration_label": "LiveKit Agents",
+      "asr": "deepgram-flux-multi",
+      "asr_label": "Deepgram Flux Multi",
+      "tts": "elevenlabs-v4",
+      "tts_model": "eleven_v4",
+      "tts_label": "ElevenLabs v4",
+      "mode": "avatar",
+      "mode_label": "Tavus CVI Avatar",
+      "provider_stack": {
+        "stt": "deepgram-flux-multi",
+        "llm": "gemini-flash",
+        "tts": "elevenlabs-v4",
+        "runtime": "livekit-cloud",
+        "avatar": "tavus-cvi"
+      },
+      "latency_p50_ms": {
+        "eot_ms": 140.0,
+        "asr_ms": 122.0,
+        "rag_ms": 0.199,
+        "llm_ttft_ms": 230.0,
+        "tts_ttfb_ms": 242.0,
+        "avatar_sync_ms": 96.0,
+        "e2e_ms": 830.203
+      },
+      "latency_p95_ms": {
+        "eot_ms": 164.8,
+        "asr_ms": 145.2,
+        "rag_ms": 0.213,
+        "llm_ttft_ms": 279.0,
+        "tts_ttfb_ms": 292.0,
+        "avatar_sync_ms": 124.8,
+        "e2e_ms": 1005.969
+      },
+      "cost_per_minute_usd": 0.463004,
+      "cost_breakdown_per_minute_usd": {
+        "stt": 0.0065,
+        "llm": 0.000504,
+        "tts": 0.096,
+        "runtime": 0.01,
+        "avatar": 0.35,
+        "total": 0.463004
+      },
+      "samples_count": 5,
+      "data_source": "offline"
+    },
+    {
+      "id": "pipecat__deepgram-nova-3-multi__elevenlabs-flash-v2.5__voice_only",
+      "label": "Pipecat \u00b7 Deepgram Nova-3 Multi \u00b7 ElevenLabs Flash v2.5 \u00b7 Voice-Only",
+      "orchestration": "pipecat",
+      "orchestration_label": "Pipecat",
+      "asr": "deepgram-nova-3-multi",
+      "asr_label": "Deepgram Nova-3 Multi",
+      "tts": "elevenlabs-flash-v2.5",
+      "tts_model": "eleven_flash_v2_5",
+      "tts_label": "ElevenLabs Flash v2.5",
+      "mode": "voice_only",
+      "mode_label": "Voice-Only",
+      "provider_stack": {
+        "stt": "deepgram-nova-3-multi",
+        "llm": "gemini-flash",
+        "tts": "elevenlabs-flash-v2.5",
+        "runtime": "pipecat-cloud",
+        "avatar": "none"
+      },
+      "latency_p50_ms": {
+        "eot_ms": 205.0,
+        "asr_ms": 135.0,
+        "rag_ms": 0.199,
+        "llm_ttft_ms": 238.0,
+        "tts_ttfb_ms": 155.0,
+        "avatar_sync_ms": 0.0,
+        "e2e_ms": 733.203
+      },
+      "latency_p95_ms": {
+        "eot_ms": 240.0,
+        "asr_ms": 161.6,
+        "rag_ms": 0.213,
+        "llm_ttft_ms": 288.4,
+        "tts_ttfb_ms": 186.4,
+        "avatar_sync_ms": 0.0,
+        "e2e_ms": 876.569
+      },
+      "cost_per_minute_usd": 0.087704,
+      "cost_breakdown_per_minute_usd": {
+        "stt": 0.0052,
+        "llm": 0.000504,
+        "tts": 0.072,
+        "runtime": 0.01,
+        "avatar": 0.0,
+        "total": 0.087704
+      },
+      "samples_count": 5,
+      "data_source": "offline"
+    },
+    {
+      "id": "pipecat__deepgram-nova-3-multi__elevenlabs-flash-v2.5__avatar",
+      "label": "Pipecat \u00b7 Deepgram Nova-3 Multi \u00b7 ElevenLabs Flash v2.5 \u00b7 Tavus CVI Avatar",
+      "orchestration": "pipecat",
+      "orchestration_label": "Pipecat",
+      "asr": "deepgram-nova-3-multi",
+      "asr_label": "Deepgram Nova-3 Multi",
+      "tts": "elevenlabs-flash-v2.5",
+      "tts_model": "eleven_flash_v2_5",
+      "tts_label": "ElevenLabs Flash v2.5",
+      "mode": "avatar",
+      "mode_label": "Tavus CVI Avatar",
+      "provider_stack": {
+        "stt": "deepgram-nova-3-multi",
+        "llm": "gemini-flash",
+        "tts": "elevenlabs-flash-v2.5",
+        "runtime": "pipecat-cloud",
+        "avatar": "tavus-cvi"
+      },
+      "latency_p50_ms": {
+        "eot_ms": 205.0,
+        "asr_ms": 135.0,
+        "rag_ms": 0.199,
+        "llm_ttft_ms": 238.0,
+        "tts_ttfb_ms": 155.0,
+        "avatar_sync_ms": 96.0,
+        "e2e_ms": 829.203
+      },
+      "latency_p95_ms": {
+        "eot_ms": 240.0,
+        "asr_ms": 161.6,
+        "rag_ms": 0.213,
+        "llm_ttft_ms": 288.4,
+        "tts_ttfb_ms": 186.4,
+        "avatar_sync_ms": 124.8,
+        "e2e_ms": 1001.369
+      },
+      "cost_per_minute_usd": 0.437704,
+      "cost_breakdown_per_minute_usd": {
+        "stt": 0.0052,
+        "llm": 0.000504,
+        "tts": 0.072,
+        "runtime": 0.01,
+        "avatar": 0.35,
+        "total": 0.437704
+      },
+      "samples_count": 5,
+      "data_source": "offline"
+    },
+    {
+      "id": "pipecat__deepgram-nova-3-multi__elevenlabs-v4__voice_only",
+      "label": "Pipecat \u00b7 Deepgram Nova-3 Multi \u00b7 ElevenLabs v4 \u00b7 Voice-Only",
+      "orchestration": "pipecat",
+      "orchestration_label": "Pipecat",
+      "asr": "deepgram-nova-3-multi",
+      "asr_label": "Deepgram Nova-3 Multi",
+      "tts": "elevenlabs-v4",
+      "tts_model": "eleven_v4",
+      "tts_label": "ElevenLabs v4",
+      "mode": "voice_only",
+      "mode_label": "Voice-Only",
+      "provider_stack": {
+        "stt": "deepgram-nova-3-multi",
+        "llm": "gemini-flash",
+        "tts": "elevenlabs-v4",
+        "runtime": "pipecat-cloud",
+        "avatar": "none"
+      },
+      "latency_p50_ms": {
+        "eot_ms": 205.0,
+        "asr_ms": 135.0,
+        "rag_ms": 0.199,
+        "llm_ttft_ms": 238.0,
+        "tts_ttfb_ms": 242.0,
+        "avatar_sync_ms": 0.0,
+        "e2e_ms": 820.203
+      },
+      "latency_p95_ms": {
+        "eot_ms": 240.0,
+        "asr_ms": 161.6,
+        "rag_ms": 0.213,
+        "llm_ttft_ms": 288.4,
+        "tts_ttfb_ms": 292.0,
+        "avatar_sync_ms": 0.0,
+        "e2e_ms": 982.169
+      },
+      "cost_per_minute_usd": 0.111704,
+      "cost_breakdown_per_minute_usd": {
+        "stt": 0.0052,
+        "llm": 0.000504,
+        "tts": 0.096,
+        "runtime": 0.01,
+        "avatar": 0.0,
+        "total": 0.111704
+      },
+      "samples_count": 5,
+      "data_source": "offline"
+    },
+    {
+      "id": "pipecat__deepgram-nova-3-multi__elevenlabs-v4__avatar",
+      "label": "Pipecat \u00b7 Deepgram Nova-3 Multi \u00b7 ElevenLabs v4 \u00b7 Tavus CVI Avatar",
+      "orchestration": "pipecat",
+      "orchestration_label": "Pipecat",
+      "asr": "deepgram-nova-3-multi",
+      "asr_label": "Deepgram Nova-3 Multi",
+      "tts": "elevenlabs-v4",
+      "tts_model": "eleven_v4",
+      "tts_label": "ElevenLabs v4",
+      "mode": "avatar",
+      "mode_label": "Tavus CVI Avatar",
+      "provider_stack": {
+        "stt": "deepgram-nova-3-multi",
+        "llm": "gemini-flash",
+        "tts": "elevenlabs-v4",
+        "runtime": "pipecat-cloud",
+        "avatar": "tavus-cvi"
+      },
+      "latency_p50_ms": {
+        "eot_ms": 205.0,
+        "asr_ms": 135.0,
+        "rag_ms": 0.199,
+        "llm_ttft_ms": 238.0,
+        "tts_ttfb_ms": 242.0,
+        "avatar_sync_ms": 96.0,
+        "e2e_ms": 916.203
+      },
+      "latency_p95_ms": {
+        "eot_ms": 240.0,
+        "asr_ms": 161.6,
+        "rag_ms": 0.213,
+        "llm_ttft_ms": 288.4,
+        "tts_ttfb_ms": 292.0,
+        "avatar_sync_ms": 124.8,
+        "e2e_ms": 1106.969
+      },
+      "cost_per_minute_usd": 0.461704,
+      "cost_breakdown_per_minute_usd": {
+        "stt": 0.0052,
+        "llm": 0.000504,
+        "tts": 0.096,
+        "runtime": 0.01,
+        "avatar": 0.35,
+        "total": 0.461704
+      },
+      "samples_count": 5,
+      "data_source": "offline"
+    },
+    {
+      "id": "pipecat__deepgram-flux-multi__elevenlabs-flash-v2.5__voice_only",
+      "label": "Pipecat \u00b7 Deepgram Flux Multi \u00b7 ElevenLabs Flash v2.5 \u00b7 Voice-Only",
+      "orchestration": "pipecat",
+      "orchestration_label": "Pipecat",
+      "asr": "deepgram-flux-multi",
+      "asr_label": "Deepgram Flux Multi",
+      "tts": "elevenlabs-flash-v2.5",
+      "tts_model": "eleven_flash_v2_5",
+      "tts_label": "ElevenLabs Flash v2.5",
+      "mode": "voice_only",
+      "mode_label": "Voice-Only",
+      "provider_stack": {
+        "stt": "deepgram-flux-multi",
+        "llm": "gemini-flash",
+        "tts": "elevenlabs-flash-v2.5",
+        "runtime": "pipecat-cloud",
+        "avatar": "none"
+      },
+      "latency_p50_ms": {
+        "eot_ms": 148.0,
+        "asr_ms": 122.0,
+        "rag_ms": 0.199,
+        "llm_ttft_ms": 238.0,
+        "tts_ttfb_ms": 155.0,
+        "avatar_sync_ms": 0.0,
+        "e2e_ms": 663.203
+      },
+      "latency_p95_ms": {
+        "eot_ms": 174.4,
+        "asr_ms": 145.2,
+        "rag_ms": 0.213,
+        "llm_ttft_ms": 288.4,
+        "tts_ttfb_ms": 186.4,
+        "avatar_sync_ms": 0.0,
+        "e2e_ms": 794.569
+      },
+      "cost_per_minute_usd": 0.089004,
+      "cost_breakdown_per_minute_usd": {
+        "stt": 0.0065,
+        "llm": 0.000504,
+        "tts": 0.072,
+        "runtime": 0.01,
+        "avatar": 0.0,
+        "total": 0.089004
+      },
+      "samples_count": 5,
+      "data_source": "offline"
+    },
+    {
+      "id": "pipecat__deepgram-flux-multi__elevenlabs-flash-v2.5__avatar",
+      "label": "Pipecat \u00b7 Deepgram Flux Multi \u00b7 ElevenLabs Flash v2.5 \u00b7 Tavus CVI Avatar",
+      "orchestration": "pipecat",
+      "orchestration_label": "Pipecat",
+      "asr": "deepgram-flux-multi",
+      "asr_label": "Deepgram Flux Multi",
+      "tts": "elevenlabs-flash-v2.5",
+      "tts_model": "eleven_flash_v2_5",
+      "tts_label": "ElevenLabs Flash v2.5",
+      "mode": "avatar",
+      "mode_label": "Tavus CVI Avatar",
+      "provider_stack": {
+        "stt": "deepgram-flux-multi",
+        "llm": "gemini-flash",
+        "tts": "elevenlabs-flash-v2.5",
+        "runtime": "pipecat-cloud",
+        "avatar": "tavus-cvi"
+      },
+      "latency_p50_ms": {
+        "eot_ms": 148.0,
+        "asr_ms": 122.0,
+        "rag_ms": 0.199,
+        "llm_ttft_ms": 238.0,
+        "tts_ttfb_ms": 155.0,
+        "avatar_sync_ms": 96.0,
+        "e2e_ms": 759.203
+      },
+      "latency_p95_ms": {
+        "eot_ms": 174.4,
+        "asr_ms": 145.2,
+        "rag_ms": 0.213,
+        "llm_ttft_ms": 288.4,
+        "tts_ttfb_ms": 186.4,
+        "avatar_sync_ms": 124.8,
+        "e2e_ms": 919.369
+      },
+      "cost_per_minute_usd": 0.439004,
+      "cost_breakdown_per_minute_usd": {
+        "stt": 0.0065,
+        "llm": 0.000504,
+        "tts": 0.072,
+        "runtime": 0.01,
+        "avatar": 0.35,
+        "total": 0.439004
+      },
+      "samples_count": 5,
+      "data_source": "offline"
+    },
+    {
+      "id": "pipecat__deepgram-flux-multi__elevenlabs-v4__voice_only",
+      "label": "Pipecat \u00b7 Deepgram Flux Multi \u00b7 ElevenLabs v4 \u00b7 Voice-Only",
+      "orchestration": "pipecat",
+      "orchestration_label": "Pipecat",
+      "asr": "deepgram-flux-multi",
+      "asr_label": "Deepgram Flux Multi",
+      "tts": "elevenlabs-v4",
+      "tts_model": "eleven_v4",
+      "tts_label": "ElevenLabs v4",
+      "mode": "voice_only",
+      "mode_label": "Voice-Only",
+      "provider_stack": {
+        "stt": "deepgram-flux-multi",
+        "llm": "gemini-flash",
+        "tts": "elevenlabs-v4",
+        "runtime": "pipecat-cloud",
+        "avatar": "none"
+      },
+      "latency_p50_ms": {
+        "eot_ms": 148.0,
+        "asr_ms": 122.0,
+        "rag_ms": 0.199,
+        "llm_ttft_ms": 238.0,
+        "tts_ttfb_ms": 242.0,
+        "avatar_sync_ms": 0.0,
+        "e2e_ms": 750.203
+      },
+      "latency_p95_ms": {
+        "eot_ms": 174.4,
+        "asr_ms": 145.2,
+        "rag_ms": 0.213,
+        "llm_ttft_ms": 288.4,
+        "tts_ttfb_ms": 292.0,
+        "avatar_sync_ms": 0.0,
+        "e2e_ms": 900.169
+      },
+      "cost_per_minute_usd": 0.113004,
+      "cost_breakdown_per_minute_usd": {
+        "stt": 0.0065,
+        "llm": 0.000504,
+        "tts": 0.096,
+        "runtime": 0.01,
+        "avatar": 0.0,
+        "total": 0.113004
+      },
+      "samples_count": 5,
+      "data_source": "offline"
+    },
+    {
+      "id": "pipecat__deepgram-flux-multi__elevenlabs-v4__avatar",
+      "label": "Pipecat \u00b7 Deepgram Flux Multi \u00b7 ElevenLabs v4 \u00b7 Tavus CVI Avatar",
+      "orchestration": "pipecat",
+      "orchestration_label": "Pipecat",
+      "asr": "deepgram-flux-multi",
+      "asr_label": "Deepgram Flux Multi",
+      "tts": "elevenlabs-v4",
+      "tts_model": "eleven_v4",
+      "tts_label": "ElevenLabs v4",
+      "mode": "avatar",
+      "mode_label": "Tavus CVI Avatar",
+      "provider_stack": {
+        "stt": "deepgram-flux-multi",
+        "llm": "gemini-flash",
+        "tts": "elevenlabs-v4",
+        "runtime": "pipecat-cloud",
+        "avatar": "tavus-cvi"
+      },
+      "latency_p50_ms": {
+        "eot_ms": 148.0,
+        "asr_ms": 122.0,
+        "rag_ms": 0.199,
+        "llm_ttft_ms": 238.0,
+        "tts_ttfb_ms": 242.0,
+        "avatar_sync_ms": 96.0,
+        "e2e_ms": 846.203
+      },
+      "latency_p95_ms": {
+        "eot_ms": 174.4,
+        "asr_ms": 145.2,
+        "rag_ms": 0.213,
+        "llm_ttft_ms": 288.4,
+        "tts_ttfb_ms": 292.0,
+        "avatar_sync_ms": 124.8,
+        "e2e_ms": 1024.969
+      },
+      "cost_per_minute_usd": 0.463004,
+      "cost_breakdown_per_minute_usd": {
+        "stt": 0.0065,
+        "llm": 0.000504,
+        "tts": 0.096,
+        "runtime": 0.01,
+        "avatar": 0.35,
+        "total": 0.463004
+      },
+      "samples_count": 5,
+      "data_source": "offline"
+    }
+  ],
+  "comparisons": {
+    "by_orchestration": [
+      {
+        "key": "livekit",
+        "label": "LiveKit Agents",
+        "avg_p50_e2e_ms": 772.703,
+        "avg_p95_e2e_ms": 931.569,
+        "min_cost_per_minute_usd": 0.087704,
+        "max_cost_per_minute_usd": 0.463004
+      },
+      {
+        "key": "pipecat",
+        "label": "Pipecat",
+        "avg_p50_e2e_ms": 789.703,
+        "avg_p95_e2e_ms": 950.769,
+        "min_cost_per_minute_usd": 0.087704,
+        "max_cost_per_minute_usd": 0.463004
+      }
+    ],
+    "by_asr": [
+      {
+        "key": "deepgram-nova-3-multi",
+        "label": "Deepgram Nova-3 Multi",
+        "avg_p50_e2e_ms": 815.703,
+        "avg_p95_e2e_ms": 982.069,
+        "min_cost_per_minute_usd": 0.087704,
+        "max_cost_per_minute_usd": 0.461704
+      },
+      {
+        "key": "deepgram-flux-multi",
+        "label": "Deepgram Flux Multi",
+        "avg_p50_e2e_ms": 746.703,
+        "avg_p95_e2e_ms": 900.269,
+        "min_cost_per_minute_usd": 0.089004,
+        "max_cost_per_minute_usd": 0.463004
+      }
+    ],
+    "by_tts": [
+      {
+        "key": "elevenlabs-flash-v2.5",
+        "label": "ElevenLabs Flash v2.5",
+        "avg_p50_e2e_ms": 737.703,
+        "avg_p95_e2e_ms": 888.369,
+        "min_cost_per_minute_usd": 0.087704,
+        "max_cost_per_minute_usd": 0.439004
+      },
+      {
+        "key": "elevenlabs-v4",
+        "label": "ElevenLabs v4",
+        "avg_p50_e2e_ms": 824.703,
+        "avg_p95_e2e_ms": 993.969,
+        "min_cost_per_minute_usd": 0.111704,
+        "max_cost_per_minute_usd": 0.463004
+      }
+    ],
+    "by_mode": [
+      {
+        "key": "voice_only",
+        "label": "Voice-Only",
+        "avg_p50_e2e_ms": 733.203,
+        "avg_p95_e2e_ms": 878.769,
+        "min_cost_per_minute_usd": 0.087704,
+        "max_cost_per_minute_usd": 0.113004
+      },
+      {
+        "key": "avatar",
+        "label": "Tavus CVI Avatar",
+        "avg_p50_e2e_ms": 829.203,
+        "avg_p95_e2e_ms": 1003.569,
+        "min_cost_per_minute_usd": 0.437704,
+        "max_cost_per_minute_usd": 0.463004
+      }
+    ]
+  }
+}
