@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 820" width="1400" height="820" role="img" aria-labelledby="diagram-title diagram-desc">
   <title id="diagram-title">voice-rag-bench System Architecture</title>
-  <desc id="diagram-desc">Real-time bilingual Voice and Avatar RAG architecture showing Next.js Browser client, /api/token guard, LiveKit Cloud SFU ap-south, optional 90s-capped Tavus CVI avatar, Python Voice Agent Worker (Deepgram Nova-3 Multi, packages/rag_core Hybrid Dense+BM25+RRF under 7ms, Gemini 3.5 Flash-Lite, ElevenLabs v4 Alexandra), WebRTC DataChannel sideband (rag.citations, rag.telemetry, rag.status), services/pipecat_parity, and the GitHub Actions 100-question bilingual eval loop.</desc>
+  <desc id="diagram-desc">Real-time bilingual Voice RAG architecture showing Next.js Browser client, /api/token guard, LiveKit Cloud SFU ap-south, Python Voice Agent Worker (Deepgram Nova-3 Multi, packages/rag_core Hybrid Dense+BM25+RRF under 7ms, Gemini 3.5 Flash-Lite, ElevenLabs v4 Alexandra), WebRTC DataChannel sideband (rag.citations, rag.telemetry), services/pipecat_parity, and the GitHub Actions 100-question bilingual eval loop.</desc>
 
   <defs>
     <style>
@@ -84,7 +84,7 @@
       <tspan dx="10" fill="#38BDF8" font-weight="600">System Architecture</tspan>
     </text>
     <text x="36" y="58" class="sans" font-size="12" fill="#94A3B8">
-      Domain-agnostic multilingual Voice &amp; Avatar RAG benchmarking platform · LiveKit Agents &amp; Pipecat parity over shared packages/rag_core
+      Domain-agnostic multilingual Voice RAG benchmarking platform · LiveKit Agents &amp; Pipecat parity over shared packages/rag_core
     </text>
 
     <!-- Header Badges -->
@@ -101,7 +101,7 @@
   </g>
 
   <!-- =================================================================== -->
-  <!-- ZONE 1: REAL-TIME VOICE, AVATAR & WEBRTC PLANE (y = 84 .. 418)      -->
+  <!-- ZONE 1: REAL-TIME VOICE & WEBRTC PLANE (y = 84 .. 418)              -->
   <!-- =================================================================== -->
 
   <!-- Box A: Browser Client (Next.js 15) -->
@@ -117,17 +117,17 @@
 
     <rect x="52" y="144" width="258" height="24" rx="6" fill="#131F36" stroke="#1E293B" stroke-width="1" />
     <text x="62" y="160" class="mono" font-size="10.5" font-weight="700" fill="#38BDF8">/</text>
-    <text x="80" y="160" class="sans" font-size="11.5" fill="#E2E8F0">Voice &amp; Avatar Playground</text>
+    <text x="80" y="160" class="sans" font-size="11.5" fill="#E2E8F0">Voice RAG Playground</text>
 
     <rect x="52" y="172" width="258" height="24" rx="6" fill="#131F36" stroke="#1E293B" stroke-width="1" />
     <text x="62" y="188" class="mono" font-size="10.5" font-weight="700" fill="#38BDF8">/benchmarks</text>
-    <text x="152" y="188" class="sans" font-size="11.5" fill="#E2E8F0">16-Stack Latency &amp; COGS</text>
+    <text x="152" y="188" class="sans" font-size="11.5" fill="#E2E8F0">8-Stack Latency &amp; COGS</text>
 
     <rect x="52" y="200" width="258" height="24" rx="6" fill="#131F36" stroke="#1E293B" stroke-width="1" />
     <text x="62" y="216" class="mono" font-size="10.5" font-weight="700" fill="#38BDF8">/evals</text>
     <text x="112" y="216" class="sans" font-size="11.5" fill="#E2E8F0">100-Q Bilingual Eval Explorer</text>
 
-    <text x="52" y="242" class="mono" font-size="10" fill="#7DD3FC">HUD: Citations · Waterfall · Avatar Status</text>
+    <text x="52" y="242" class="mono" font-size="10" fill="#7DD3FC">HUD: Citations · Waterfall · Cost</text>
   </g>
 
   <!-- Connector: Browser <-> /api/token -->
@@ -141,30 +141,30 @@
   <g id="api-token">
     <rect x="36" y="308" width="290" height="110" rx="12" fill="#0F172A" stroke="#818CF8" stroke-opacity="0.65" stroke-width="1.5" />
     <text x="52" y="329" class="mono" font-size="10" font-weight="700" letter-spacing="0.8" fill="#818CF8">AUTH &amp; QUOTA · POST /api/token</text>
-    <text x="52" y="352" class="sans" font-size="11.5" fill="#E2E8F0">• 5m short-lived JWT + agent dispatch</text>
-    <text x="52" y="373" class="sans" font-size="11.5" fill="#E2E8F0">• IP rate limit (10 req / 10 min, HTTP 429)</text>
-    <text x="52" y="394" class="sans" font-size="11.5" fill="#E2E8F0">• Daily Tavus cap (10/day → Voice-Only)</text>
+    <text x="52" y="352" class="sans" font-size="11.5" fill="#E2E8F0">• 5m short-lived JWT TTL</text>
+    <text x="52" y="373" class="sans" font-size="11.5" fill="#E2E8F0">• Explicit AGENT_NAME dispatch</text>
+    <text x="52" y="394" class="sans" font-size="11.5" fill="#E2E8F0">• IP rate limit (10 req / 10 min, HTTP 429)</text>
   </g>
 
   <!-- Connectors: Browser <-> LiveKit Cloud SFU -->
   <g id="conn-browser-sfu">
-    <!-- WebRTC Audio/Video -->
+    <!-- WebRTC Audio -->
     <line x1="332" y1="132" x2="520" y2="132" stroke="#38BDF8" stroke-width="2" marker-start="url(#arrow-sky-rev)" marker-end="url(#arrow-sky)" />
     <rect x="352" y="114" width="148" height="36" rx="10" fill="#080D1A" stroke="#38BDF8" stroke-opacity="0.65" stroke-width="1" />
     <text x="426" y="129" text-anchor="middle" class="sans" font-size="10.5" font-weight="700" fill="#F8FAFC">WebRTC Media</text>
-    <text x="426" y="143" text-anchor="middle" class="mono" font-size="10" fill="#7DD3FC">Audio / Video</text>
+    <text x="426" y="143" text-anchor="middle" class="mono" font-size="10" fill="#7DD3FC">Bidirectional Audio</text>
 
     <!-- DataChannel Sideband return to Browser HUD -->
     <line x1="526" y1="208" x2="332" y2="208" stroke="#22D3EE" stroke-width="2" stroke-dasharray="6,4" marker-end="url(#arrow-cyan)" />
     <rect x="339" y="180" width="174" height="56" rx="10" fill="#080D1A" stroke="#22D3EE" stroke-opacity="0.7" stroke-width="1.2" />
     <text x="426" y="196" text-anchor="middle" class="sans" font-size="10.5" font-weight="700" fill="#22D3EE">WebRTC DataChannel</text>
     <text x="426" y="212" text-anchor="middle" class="mono" font-size="10" font-weight="600" fill="#E2E8F0">rag.citations</text>
-    <text x="426" y="227" text-anchor="middle" class="mono" font-size="9.5" fill="#94A3B8">rag.telemetry · rag.status</text>
+    <text x="426" y="227" text-anchor="middle" class="mono" font-size="9.5" fill="#94A3B8">rag.telemetry</text>
   </g>
 
   <!-- Box C: LiveKit Cloud SFU (ap-south) -->
   <g id="livekit-sfu">
-    <rect x="526" y="88" width="276" height="166" rx="12" fill="#0F172A" stroke="#818CF8" stroke-opacity="0.75" stroke-width="1.5" />
+    <rect x="526" y="88" width="276" height="212" rx="12" fill="#0F172A" stroke="#818CF8" stroke-opacity="0.75" stroke-width="1.5" />
     <rect x="526" y="88" width="276" height="4" rx="2" fill="#818CF8" />
 
     <text x="542" y="111" class="mono" font-size="10" font-weight="700" letter-spacing="0.8" fill="#818CF8">WEBRTC SFU</text>
@@ -172,36 +172,19 @@
     <text x="747" y="111" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#C7D2FE">ap-south</text>
 
     <text x="542" y="133" class="sans" font-size="14.5" font-weight="700" fill="#F8FAFC">LiveKit Cloud SFU</text>
-    <text x="542" y="151" class="sans" font-size="11.5" fill="#94A3B8">Media router &amp; DataChannel relay</text>
+    <text x="542" y="151" class="sans" font-size="11.5" fill="#94A3B8">Voice media router &amp; DataChannel relay</text>
 
-    <rect x="542" y="164" width="244" height="23" rx="6" fill="#131F36" stroke="#1E293B" stroke-width="1" />
-    <text x="552" y="179" class="sans" font-size="11" fill="#E2E8F0">• Audio/video track pub-sub</text>
+    <rect x="542" y="166" width="244" height="26" rx="6" fill="#131F36" stroke="#1E293B" stroke-width="1" />
+    <text x="552" y="183" class="sans" font-size="11" fill="#E2E8F0">• Bidirectional audio pub-sub</text>
 
-    <rect x="542" y="191" width="244" height="23" rx="6" fill="#131F36" stroke="#1E293B" stroke-width="1" />
-    <text x="552" y="206" class="sans" font-size="11" fill="#E2E8F0">• Reliable DataChannel topic relay</text>
+    <rect x="542" y="198" width="244" height="26" rx="6" fill="#131F36" stroke="#1E293B" stroke-width="1" />
+    <text x="552" y="215" class="sans" font-size="11" fill="#E2E8F0">• Reliable DataChannel topic relay</text>
 
-    <rect x="542" y="218" width="244" height="23" rx="6" fill="#131F36" stroke="#1E293B" stroke-width="1" />
-    <text x="552" y="233" class="sans" font-size="11" fill="#E2E8F0">• Room dispatch + 180s session guard</text>
-  </g>
+    <rect x="542" y="230" width="244" height="26" rx="6" fill="#131F36" stroke="#1E293B" stroke-width="1" />
+    <text x="552" y="247" class="sans" font-size="11" fill="#E2E8F0">• Explicit AGENT_NAME room dispatch</text>
 
-  <!-- Connector: LiveKit Cloud SFU <-> Tavus CVI Avatar -->
-  <g id="conn-sfu-tavus">
-    <line x1="664" y1="260" x2="664" y2="302" stroke="#FB7185" stroke-width="1.8" marker-start="url(#arrow-rose-rev)" marker-end="url(#arrow-rose)" />
-    <rect x="570" y="269" width="188" height="24" rx="12" fill="#080D1A" stroke="#FB7185" stroke-opacity="0.65" stroke-width="1" />
-    <text x="664" y="285" text-anchor="middle" class="mono" font-size="10.5" font-weight="600" fill="#FDA4AF">Audio ↔ Lip-Sync Video</text>
-  </g>
-
-  <!-- Box D: Optional Tavus CVI Avatar -->
-  <g id="tavus-avatar">
-    <rect x="526" y="308" width="276" height="110" rx="12" fill="#0F172A" stroke="#FB7185" stroke-opacity="0.65" stroke-width="1.5" />
-
-    <text x="542" y="329" class="mono" font-size="10" font-weight="700" letter-spacing="0.8" fill="#FB7185">OPTIONAL AVATAR</text>
-    <rect x="728" y="315" width="58" height="20" rx="5" fill="#2A121C" stroke="#FB7185" stroke-opacity="0.5" stroke-width="1" />
-    <text x="757" y="329" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#FDA4AF">OPT-IN</text>
-
-    <text x="542" y="350" class="sans" font-size="14" font-weight="700" fill="#F8FAFC">Tavus CVI Avatar</text>
-    <text x="542" y="373" class="sans" font-size="11.5" fill="#E2E8F0">• 90s hard cap (MAX_AVATAR_SECONDS)</text>
-    <text x="542" y="394" class="sans" font-size="11.5" fill="#E2E8F0">• 10s timeout → Voice-Only fallback</text>
+    <rect x="542" y="262" width="244" height="26" rx="6" fill="#131F36" stroke="#1E293B" stroke-width="1" />
+    <text x="552" y="279" class="sans" font-size="11" fill="#E2E8F0">• 180s session guard (MAX_SESSION_SECONDS)</text>
   </g>
 
   <!-- Connectors: LiveKit Cloud SFU <-> Python Voice Agent Worker -->
@@ -266,7 +249,7 @@
 
     <!-- Worker Sideband Footer -->
     <rect x="944" y="373" width="402" height="30" rx="6" fill="#081523" stroke="#22D3EE" stroke-opacity="0.35" stroke-width="1" />
-    <text x="1145" y="392" text-anchor="middle" class="mono" font-size="10" fill="#67E8F9">telemetry_bridge → rag.citations · rag.telemetry · rag.status</text>
+    <text x="1145" y="392" text-anchor="middle" class="mono" font-size="10" fill="#67E8F9">telemetry_bridge → rag.citations · rag.telemetry</text>
   </g>
 
   <!-- =================================================================== -->

@@ -27,7 +27,6 @@ async def test_pipecat_parity_dry_run_emits_telemetry_and_blocks_injection() -> 
         "llm": "gemini-flash",
         "tts": "elevenlabs-flash-v2.5",
         "runtime": "pipecat-cloud",
-        "avatar": "none",
     }
     assert grounded.rag_ms > 0.0
     assert grounded.e2e_ms > grounded.rag_ms

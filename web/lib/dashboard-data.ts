@@ -7,7 +7,6 @@ export interface LatencyBreakdown {
   rag_ms: number;
   llm_ttft_ms: number;
   tts_ttfb_ms: number;
-  avatar_sync_ms: number;
   e2e_ms: number;
 }
 
@@ -16,7 +15,6 @@ export interface CostBreakdown {
   llm: number;
   tts: number;
   runtime: number;
-  avatar: number;
   total: number;
 }
 
@@ -41,8 +39,6 @@ export interface BenchmarkConfiguration {
   tts: string;
   tts_model: string;
   tts_label: string;
-  mode: 'voice_only' | 'avatar' | string;
-  mode_label: string;
   provider_stack: Record<string, string>;
   latency_p50_ms: LatencyBreakdown;
   latency_p95_ms: LatencyBreakdown;
@@ -82,7 +78,6 @@ export interface BenchmarksData {
     by_orchestration: BenchmarkComparisonRow[];
     by_asr: BenchmarkComparisonRow[];
     by_tts: BenchmarkComparisonRow[];
-    by_mode: BenchmarkComparisonRow[];
   };
 }
 

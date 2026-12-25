@@ -1,4 +1,4 @@
-"""Domain-agnostic core package for real-time multilingual voice and avatar RAG."""
+"""Domain-agnostic core package for real-time multilingual voice RAG."""
 
 from rag_core.chunker import (
     chunk_markdown_document,

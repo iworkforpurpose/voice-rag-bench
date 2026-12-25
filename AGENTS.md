@@ -1,6 +1,6 @@
 # AGENTS.md — voice-rag-bench Engineering Rules
 
-This repository implements a domain-agnostic, real-time multilingual Voice & Avatar RAG Benchmarking Platform comparing LiveKit Agents (`agent/`) and Pipecat (`services/pipecat_parity/`) on top of a shared core engine (`packages/rag_core/`).
+This repository implements a domain-agnostic, real-time multilingual Voice RAG Benchmarking Platform comparing LiveKit Agents (`agent/`) and Pipecat (`services/pipecat_parity/`) on top of a shared core engine (`packages/rag_core/`).
 
 ## Non-Negotiable Engineering Rules
 
@@ -17,7 +17,7 @@ This repository implements a domain-agnostic, real-time multilingual Voice & Ava
 
 - `packages/rag_core/`: Domain-agnostic RAG engine, pack loader, chunking, hybrid retrieval, guardrails, config, and telemetry.
 - `data/packs/<pack_name>/`: Domain knowledge packs as Markdown documents with YAML frontmatter.
-- `agent/`: LiveKit voice & avatar agent runtime importing `rag-core`.
+- `agent/`: LiveKit voice agent runtime importing `rag-core`.
 - `services/pipecat_parity/`: Pipecat parity runtime importing `rag-core`.
 - `web/`: Next.js frontend with WebRTC DataChannel citation panel.
 - `eval/`: Offline & live benchmarking scripts and evaluation datasets.

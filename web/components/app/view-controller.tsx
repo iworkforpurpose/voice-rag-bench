@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useSessionContext } from '@livekit/components-react';
 import { PlaygroundSessionView } from '@/components/app/playground-session-view';
 import { WelcomeView } from '@/components/app/welcome-view';
-import type { SamplePrompt, TokenAvatarMeta } from '@/lib/playground-types';
+import type { SamplePrompt } from '@/lib/playground-types';
 
 const MotionWelcomeView = motion.create(WelcomeView);
 const MotionPlaygroundSessionView = motion.create(PlaygroundSessionView);
@@ -30,11 +30,8 @@ const VIEW_MOTION_PROPS = {
 
 interface ViewControllerProps {
   isVideoInputSupported: boolean;
-  avatarEnabled: boolean;
-  onAvatarEnabledChange: (enabled: boolean) => void;
   selectedPrompt: SamplePrompt | null;
   onSelectPrompt: (prompt: SamplePrompt | null) => void;
-  tokenAvatarMeta: TokenAvatarMeta | null;
   startError: string | null;
   isStarting: boolean;
   onStartCall: () => void;
@@ -43,11 +40,8 @@ interface ViewControllerProps {
 
 export function ViewController({
   isVideoInputSupported,
-  avatarEnabled,
-  onAvatarEnabledChange,
   selectedPrompt,
   onSelectPrompt,
-  tokenAvatarMeta,
   startError,
   isStarting,
   onStartCall,
@@ -62,8 +56,6 @@ export function ViewController({
         <MotionWelcomeView
           key="welcome"
           {...VIEW_MOTION_PROPS}
-          avatarEnabled={avatarEnabled}
-          onAvatarEnabledChange={onAvatarEnabledChange}
           selectedPrompt={selectedPrompt}
           onSelectPrompt={onSelectPrompt}
           startError={startError}
@@ -77,7 +69,6 @@ export function ViewController({
           {...VIEW_MOTION_PROPS}
           themeMode={resolvedTheme === 'light' ? 'light' : 'dark'}
           isVideoInputSupported={isVideoInputSupported}
-          tokenAvatarMeta={tokenAvatarMeta}
           queuedPrompt={selectedPrompt}
           onQueuedPromptConsumed={() => onSelectPrompt(null)}
           onSessionEnded={onSessionEnded}

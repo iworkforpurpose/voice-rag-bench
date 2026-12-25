@@ -1,4 +1,4 @@
-"""Audio & avatar latency and unit-cost benchmark harness exporting docs/benchmarks.json."""
+"""Audio latency and unit-cost benchmark harness exporting docs/benchmarks.json."""
 
 from __future__ import annotations
 
@@ -96,10 +96,6 @@ TTS_OPTIONS: tuple[tuple[str, str, str], ...] = (
     ("elevenlabs-flash-v2.5", "eleven_flash_v2_5", "ElevenLabs Flash v2.5"),
     ("elevenlabs-v4", "eleven_v4", "ElevenLabs v4"),
 )
-MODE_OPTIONS: tuple[tuple[str, str, str], ...] = (
-    ("voice_only", "none", "Voice-Only"),
-    ("avatar", "tavus-cvi", "Tavus CVI Avatar"),
-)
 
 # Deterministic 5-sample per-hop latency profiles (ms) for offline CI runs.
 _OFFLINE_EOT_SAMPLES: dict[tuple[str, str], tuple[float, ...]] = {
@@ -120,10 +116,6 @@ _OFFLINE_TTS_TTFB_SAMPLES: dict[str, tuple[float, ...]] = {
     "elevenlabs-flash-v2.5": (135.0, 145.0, 155.0, 172.0, 190.0),
     "elevenlabs-v4": (210.0, 225.0, 242.0, 268.0, 298.0),
 }
-_OFFLINE_AVATAR_SYNC_SAMPLES: dict[str, tuple[float, ...]] = {
-    "none": (0.0, 0.0, 0.0, 0.0, 0.0),
-    "tavus-cvi": (82.0, 90.0, 96.0, 112.0, 128.0),
-}
 
 
 @dataclass(frozen=True)
@@ -135,7 +127,6 @@ class HopSample:
     rag_ms: float
     llm_ttft_ms: float
     tts_ttfb_ms: float
-    avatar_sync_ms: float
 
     @property
     def e2e_ms(self) -> float:
@@ -145,7 +136,6 @@ class HopSample:
             rag_ms=self.rag_ms,
             llm_ttft_ms=self.llm_ttft_ms,
             tts_ttfb_ms=self.tts_ttfb_ms,
-            avatar_sync_ms=self.avatar_sync_ms,
         )
 
 
@@ -196,7 +186,6 @@ def summarize_hop_latencies(samples: list[HopSample]) -> dict[str, dict[str, flo
         "rag_ms",
         "llm_ttft_ms",
         "tts_ttfb_ms",
-        "avatar_sync_ms",
         "e2e_ms",
     )
     p50: dict[str, float] = {}
@@ -249,17 +238,11 @@ def compute_cost_breakdown_per_minute_usd(
         turns_per_minute=turns_per_minute,
         pricing=pricing,
     )
-    avatar = estimate_cost_per_minute_usd(
-        provider_stack={"avatar": provider_stack["avatar"]},
-        turns_per_minute=turns_per_minute,
-        pricing=pricing,
-    )
     return {
         "stt": stt,
         "llm": llm,
         "tts": tts,
         "runtime": runtime,
-        "avatar": avatar,
         "total": total,
     }
 
@@ -407,7 +390,6 @@ def _build_comparisons(
         ("by_orchestration", "orchestration", "orchestration_label"),
         ("by_asr", "asr", "asr_label"),
         ("by_tts", "tts", "tts_label"),
-        ("by_mode", "mode", "mode_label"),
     )
     result: dict[str, list[dict[str, Any]]] = {}
     for bucket_name, key_field, label_field in dimensions:
@@ -440,7 +422,7 @@ async def run_benchmark(
     output_path: Path = DEFAULT_OUTPUT_PATH,
     use_fast_embedder: bool | None = None,
 ) -> dict[str, Any]:
-    """Run offline or measured benchmarks across the 16-configuration matrix."""
+    """Run offline or measured benchmarks across the 8-configuration voice matrix."""
     _load_dotenv_if_present()
     resolved_fast = (
         (mode == "measured") if use_fast_embedder is None else use_fast_embedder
@@ -510,70 +492,64 @@ async def run_benchmark(
     for orch_key, runtime_key, orch_label in ORCHESTRATIONS:
         for asr_key, asr_label in ASR_OPTIONS:
             for tts_key, tts_model, tts_label in TTS_OPTIONS:
-                for mode_key, avatar_key, mode_label in MODE_OPTIONS:
-                    provider_stack = {
-                        "stt": asr_key,
-                        "llm": "gemini-flash",
-                        "tts": tts_key,
-                        "runtime": runtime_key,
-                        "avatar": avatar_key,
-                    }
-                    eot_series = _OFFLINE_EOT_SAMPLES[(orch_key, asr_key)]
-                    asr_series = (
-                        measured_asr[asr_key]
-                        if measured_asr is not None
-                        else _OFFLINE_ASR_SAMPLES[asr_key]
-                    )
-                    llm_series = (
-                        measured_llm
-                        if measured_llm is not None
-                        else _OFFLINE_LLM_TTFT_SAMPLES[orch_key]
-                    )
-                    tts_series = (
-                        measured_tts[tts_key]
-                        if measured_tts is not None
-                        else _OFFLINE_TTS_TTFB_SAMPLES[tts_key]
-                    )
-                    avatar_series = _OFFLINE_AVATAR_SYNC_SAMPLES[avatar_key]
+                provider_stack = {
+                    "stt": asr_key,
+                    "llm": "gemini-flash",
+                    "tts": tts_key,
+                    "runtime": runtime_key,
+                }
+                eot_series = _OFFLINE_EOT_SAMPLES[(orch_key, asr_key)]
+                asr_series = (
+                    measured_asr[asr_key]
+                    if measured_asr is not None
+                    else _OFFLINE_ASR_SAMPLES[asr_key]
+                )
+                llm_series = (
+                    measured_llm
+                    if measured_llm is not None
+                    else _OFFLINE_LLM_TTFT_SAMPLES[orch_key]
+                )
+                tts_series = (
+                    measured_tts[tts_key]
+                    if measured_tts is not None
+                    else _OFFLINE_TTS_TTFB_SAMPLES[tts_key]
+                )
 
-                    samples = [
-                        HopSample(
-                            eot_ms=eot_series[idx],
-                            asr_ms=asr_series[idx],
-                            rag_ms=rag_series[idx],
-                            llm_ttft_ms=llm_series[idx],
-                            tts_ttfb_ms=tts_series[idx],
-                            avatar_sync_ms=avatar_series[idx],
-                        )
-                        for idx in range(len(query_rows))
-                    ]
-                    summary = summarize_hop_latencies(samples)
-                    cost_breakdown = compute_cost_breakdown_per_minute_usd(
-                        provider_stack=provider_stack
+                samples = [
+                    HopSample(
+                        eot_ms=eot_series[idx],
+                        asr_ms=asr_series[idx],
+                        rag_ms=rag_series[idx],
+                        llm_ttft_ms=llm_series[idx],
+                        tts_ttfb_ms=tts_series[idx],
                     )
-                    config_id = f"{orch_key}__{asr_key}__{tts_key}__{mode_key}"
-                    configurations.append(
-                        {
-                            "id": config_id,
-                            "label": f"{orch_label} · {asr_label} · {tts_label} · {mode_label}",
-                            "orchestration": orch_key,
-                            "orchestration_label": orch_label,
-                            "asr": asr_key,
-                            "asr_label": asr_label,
-                            "tts": tts_key,
-                            "tts_model": tts_model,
-                            "tts_label": tts_label,
-                            "mode": mode_key,
-                            "mode_label": mode_label,
-                            "provider_stack": provider_stack,
-                            "latency_p50_ms": summary["p50"],
-                            "latency_p95_ms": summary["p95"],
-                            "cost_per_minute_usd": cost_breakdown["total"],
-                            "cost_breakdown_per_minute_usd": cost_breakdown,
-                            "samples_count": len(samples),
-                            "data_source": mode,
-                        }
-                    )
+                    for idx in range(len(query_rows))
+                ]
+                summary = summarize_hop_latencies(samples)
+                cost_breakdown = compute_cost_breakdown_per_minute_usd(
+                    provider_stack=provider_stack
+                )
+                config_id = f"{orch_key}__{asr_key}__{tts_key}"
+                configurations.append(
+                    {
+                        "id": config_id,
+                        "label": f"{orch_label} · {asr_label} · {tts_label}",
+                        "orchestration": orch_key,
+                        "orchestration_label": orch_label,
+                        "asr": asr_key,
+                        "asr_label": asr_label,
+                        "tts": tts_key,
+                        "tts_model": tts_model,
+                        "tts_label": tts_label,
+                        "provider_stack": provider_stack,
+                        "latency_p50_ms": summary["p50"],
+                        "latency_p95_ms": summary["p95"],
+                        "cost_per_minute_usd": cost_breakdown["total"],
+                        "cost_breakdown_per_minute_usd": cost_breakdown,
+                        "samples_count": len(samples),
+                        "data_source": mode,
+                    }
+                )
 
     try:
         pack_rel = str(pack_path.resolve().relative_to(REPO_ROOT.resolve()))
@@ -611,7 +587,7 @@ async def run_benchmark(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Run audio & avatar latency/cost benchmarks and export docs/benchmarks.json."
+        description="Run voice latency/cost benchmarks and export docs/benchmarks.json."
     )
     parser.add_argument(
         "--mode",

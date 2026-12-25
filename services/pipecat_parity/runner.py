@@ -292,7 +292,6 @@ async def run_pipecat_parity(
         "llm": "gemini-flash",
         "tts": tts_key,
         "runtime": "pipecat-cloud",
-        "avatar": "none",
     }
     turn_state: dict[str, Any] = {}
     turn_done = asyncio.Event()

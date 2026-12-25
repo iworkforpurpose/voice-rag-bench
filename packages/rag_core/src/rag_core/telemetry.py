@@ -1,4 +1,4 @@
-"""Pure unit-cost and per-hop latency estimators for voice & avatar turns."""
+"""Pure unit-cost and per-hop latency estimators for voice turns."""
 
 from __future__ import annotations
 
@@ -17,13 +17,12 @@ class LLMPricing(BaseModel, frozen=True):
 
 
 class PricingTable(BaseModel, frozen=True):
-    """Configurable per-vendor pricing rates for voice and avatar pipelines."""
+    """Configurable per-vendor pricing rates for voice pipelines."""
 
     stt_per_min_usd: dict[str, float]
     tts_per_1k_chars_usd: dict[str, float]
     llm_per_1m_tokens_usd: dict[str, LLMPricing]
     runtime_per_min_usd: dict[str, float]
-    avatar_per_min_usd: dict[str, float]
 
 
 DEFAULT_PRICING = PricingTable(
@@ -45,10 +44,6 @@ DEFAULT_PRICING = PricingTable(
         "livekit-cloud": 0.010,
         "pipecat-cloud": 0.010,
     },
-    avatar_per_min_usd={
-        "tavus-cvi": 0.350,
-        "none": 0.0,
-    },
 )
 
 
@@ -69,10 +64,9 @@ def compute_e2e_ms(
     rag_ms: float,
     llm_ttft_ms: float,
     tts_ttfb_ms: float,
-    avatar_sync_ms: float = 0.0,
 ) -> float:
     """Sum non-negative per-hop latencies into end-to-end turn latency (ms)."""
-    hops = (eot_ms, asr_ms, rag_ms, llm_ttft_ms, tts_ttfb_ms, avatar_sync_ms)
+    hops = (eot_ms, asr_ms, rag_ms, llm_ttft_ms, tts_ttfb_ms)
     if any(value < 0.0 for value in hops):
         raise ValueError("Latency hop values must be non-negative")
     return round(sum(hops), 3)
@@ -105,12 +99,6 @@ def estimate_turn_cost_usd(
             pricing.runtime_per_min_usd, provider_stack["runtime"], "runtime"
         )
         total_usd += minutes * runtime_rate
-
-    if "avatar" in provider_stack and provider_stack["avatar"].strip():
-        avatar_rate = _lookup_rate(
-            pricing.avatar_per_min_usd, provider_stack["avatar"], "avatar"
-        )
-        total_usd += minutes * avatar_rate
 
     if "tts" in provider_stack:
         tts_rate = _lookup_rate(
@@ -170,7 +158,6 @@ def build_turn_telemetry(
     rag_ms: float,
     llm_ttft_ms: float,
     tts_ttfb_ms: float,
-    avatar_sync_ms: float = 0.0,
     audio_seconds: float,
     input_tokens: int,
     output_tokens: int,
@@ -185,7 +172,6 @@ def build_turn_telemetry(
         rag_ms=rag_ms,
         llm_ttft_ms=llm_ttft_ms,
         tts_ttfb_ms=tts_ttfb_ms,
-        avatar_sync_ms=avatar_sync_ms,
     )
     estimated_cost_usd = estimate_turn_cost_usd(
         audio_seconds=audio_seconds,
@@ -202,7 +188,6 @@ def build_turn_telemetry(
         rag_ms=rag_ms,
         llm_ttft_ms=llm_ttft_ms,
         tts_ttfb_ms=tts_ttfb_ms,
-        avatar_sync_ms=avatar_sync_ms,
         e2e_ms=e2e_ms,
         estimated_cost_usd=estimated_cost_usd,
         provider_stack=dict(provider_stack),

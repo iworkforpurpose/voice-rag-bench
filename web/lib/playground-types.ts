@@ -53,24 +53,7 @@ export interface TurnTelemetryPayload {
   rag_ms: number;
   llm_ttft_ms: number;
   tts_ttfb_ms: number;
-  avatar_sync_ms: number;
   e2e_ms: number;
   estimated_cost_usd: number;
   provider_stack: Record<string, string>;
-}
-
-export interface AgentStatusPayload {
-  status: 'avatar_active' | 'fallback_voice_only' | 'avatar_stopped' | string;
-  avatar_enabled: boolean;
-  provider: string;
-  max_avatar_seconds?: number;
-  reason?: string;
-}
-
-export interface TokenAvatarMeta {
-  requestedAvatar: boolean;
-  effectiveAvatar: boolean;
-  downgraded: boolean;
-  downgradeReason: string | null;
-  capRemaining: number | null;
 }

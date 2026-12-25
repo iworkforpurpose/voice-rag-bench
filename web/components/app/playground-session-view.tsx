@@ -16,11 +16,9 @@ import { TileLayout } from '@/components/agents-ui/blocks/agent-session-view-01/
 import { CitationsPanel } from '@/components/playground/citations-panel';
 import { LatencyWaterfallHud } from '@/components/playground/latency-waterfall-hud';
 import {
-  type AgentStatusPayload,
   type CitationsPayload,
   SAMPLE_PROMPTS,
   type SamplePrompt,
-  type TokenAvatarMeta,
   type TurnTelemetryPayload,
 } from '@/lib/playground-types';
 import { cn } from '@/lib/shadcn/utils';
@@ -28,7 +26,6 @@ import { cn } from '@/lib/shadcn/utils';
 interface PlaygroundSessionViewProps {
   themeMode: 'dark' | 'light';
   isVideoInputSupported: boolean;
-  tokenAvatarMeta: TokenAvatarMeta | null;
   queuedPrompt: SamplePrompt | null;
   onQueuedPromptConsumed: () => void;
   onSessionEnded: () => void;
@@ -46,7 +43,6 @@ function decodeDataPayload<T>(payload: Uint8Array): T | null {
 export function PlaygroundSessionView({
   themeMode,
   isVideoInputSupported,
-  tokenAvatarMeta,
   queuedPrompt,
   onQueuedPromptConsumed,
   onSessionEnded,
@@ -64,9 +60,7 @@ export function PlaygroundSessionView({
   const [latestTurn, setLatestTurn] = useState<TurnTelemetryPayload | null>(null);
   const [turnCount, setTurnCount] = useState(0);
   const [totalCostUsd, setTotalCostUsd] = useState(0);
-  const [agentStatus, setAgentStatus] = useState<AgentStatusPayload | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const [avatarSecondsRemaining, setAvatarSecondsRemaining] = useState<number | null>(null);
 
   const sessionStartRef = useRef<number>(Date.now());
   const sentQueuedRef = useRef<boolean>(false);
@@ -79,22 +73,6 @@ export function PlaygroundSessionView({
     }, 1000);
     return () => clearInterval(timer);
   }, []);
-
-  // Live 90s Tavus avatar countdown when avatar_active is reported
-  useEffect(() => {
-    if (agentStatus?.status !== 'avatar_active' || !agentStatus.avatar_enabled) {
-      return;
-    }
-    const maxSec = agentStatus.max_avatar_seconds ?? 90;
-    const startedAt = Date.now();
-    setAvatarSecondsRemaining(maxSec);
-
-    const timer = setInterval(() => {
-      const remaining = Math.max(0, maxSec - Math.floor((Date.now() - startedAt) / 1000));
-      setAvatarSecondsRemaining(remaining);
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [agentStatus]);
 
   // Auto-send queued pre-call prompt once the agent joins
   useEffect(() => {
@@ -128,32 +106,6 @@ export function PlaygroundSessionView({
     }
   });
 
-  // Listen to rag.status DataChannel topic
-  useDataChannel('rag.status', (msg) => {
-    const parsed = decodeDataPayload<AgentStatusPayload>(msg.payload);
-    if (!parsed || !parsed.status) return;
-    setAgentStatus(parsed);
-
-    if (parsed.status === 'fallback_voice_only') {
-      setAvatarSecondsRemaining(null);
-      toast.warning('Tavus Avatar fell back to Voice-Only', {
-        description: parsed.reason ?? 'Continuing seamlessly in Voice-Only mode.',
-        duration: 8000,
-      });
-    } else if (parsed.status === 'avatar_stopped') {
-      setAvatarSecondsRemaining(0);
-      toast.info('90s Tavus Avatar Cap Reached', {
-        description: 'Avatar video stopped at 90s; voice conversation continues normally.',
-        duration: 8000,
-      });
-    } else if (parsed.status === 'avatar_active') {
-      toast.success('Tavus Avatar Connected', {
-        description: `Video active (${parsed.max_avatar_seconds ?? 90}s cap).`,
-        duration: 4000,
-      });
-    }
-  });
-
   const handlePromptSend = useCallback(
     async (query: string) => {
       if (!session.isConnected || isSending) return;
@@ -180,9 +132,9 @@ export function PlaygroundSessionView({
       {...props}
     >
       <div className="grid gap-4 lg:grid-cols-12">
-        {/* Left Stage: Voice/Avatar Visualizer + Transcript + Controls */}
+        {/* Left Stage: Voice Visualizer + Transcript + Controls */}
         <section
-          aria-label="Live voice and avatar stage"
+          aria-label="Live voice stage"
           className="border-border bg-card @container/agent-session-block relative flex min-h-[540px] flex-col overflow-hidden rounded-xl border lg:col-span-7 lg:h-[calc(100svh-6.5rem)]"
         >
           {/* Top Stage Bar */}
@@ -280,9 +232,6 @@ export function PlaygroundSessionView({
             turnCount={turnCount}
             totalCostUsd={totalCostUsd}
             elapsedSeconds={elapsedSeconds}
-            agentStatus={agentStatus}
-            tokenAvatarMeta={tokenAvatarMeta}
-            avatarSecondsRemaining={avatarSecondsRemaining}
           />
           <div className="min-h-0 flex-1 overflow-hidden *:h-full">
             <CitationsPanel latestCitations={latestCitations} />

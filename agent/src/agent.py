@@ -8,7 +8,7 @@ import logging
 import os
 import re
 import textwrap
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal
 
@@ -26,7 +26,7 @@ from livekit.agents import (
     function_tool,
     room_io,
 )
-from livekit.plugins import deepgram, elevenlabs, google, silero, tavus
+from livekit.plugins import deepgram, elevenlabs, google, silero
 from livekit.plugins.elevenlabs.models import is_dialogue_model
 from rag_core.chunker import load_and_chunk_pack
 from rag_core.config import Settings
@@ -39,13 +39,10 @@ from telemetry_bridge import (
     TurnTelemetryTracker,
     map_elevenlabs_tts_key,
     publish_data_json,
-    publish_status_event,
     publish_turn_telemetry,
 )
 
 logger = logging.getLogger("agent")
-
-AVATAR_STARTUP_TIMEOUT_SECONDS = 10.0
 
 DOMAIN_KEYTERMS: list[str] = [
     "Pacific Crest University",
@@ -436,200 +433,6 @@ async def run_session_timeout_guard(
         return
 
 
-def parse_avatar_enabled(ctx: Any) -> bool:
-    """Inspect room/job metadata JSON for opt-in avatar_enabled; defaults to False."""
-    room = getattr(ctx, "room", None)
-    job = getattr(ctx, "job", None)
-    job_room = getattr(job, "room", None) if job is not None else None
-    candidates = (
-        getattr(room, "metadata", None),
-        getattr(job_room, "metadata", None),
-        getattr(job, "metadata", None),
-    )
-    for raw in candidates:
-        if not isinstance(raw, str) or not raw.strip():
-            continue
-        try:
-            parsed = json.loads(raw)
-        except (json.JSONDecodeError, TypeError):
-            logger.warning(
-                "Ignoring invalid JSON metadata while checking avatar toggle"
-            )
-            continue
-        if isinstance(parsed, dict) and "avatar_enabled" in parsed:
-            return parsed.get("avatar_enabled") is True
-    return False
-
-
-def has_tavus_credentials(settings: Settings) -> bool:
-    """Return True only when all required Tavus credentials are configured."""
-    return bool(
-        settings.TAVUS_API_KEY
-        and settings.TAVUS_REPLICA_ID
-        and settings.TAVUS_PERSONA_ID
-    )
-
-
-async def restore_voice_audio_output(session: Any, room: Any) -> None:
-    """Reattach RoomIO's voice-only audio track after an avatar session ends."""
-    audio_opts = room_io.RoomOptions().get_audio_output_options()
-    if audio_opts is None:
-        return
-    fallback_output = room_io._output._ParticipantAudioOutput(
-        room,
-        sample_rate=audio_opts.sample_rate,
-        num_channels=audio_opts.num_channels,
-        track_publish_options=audio_opts.track_publish_options,
-        track_name="roomio_audio",
-    )
-    await fallback_output.start()
-    session.output.replace_audio_tail(fallback_output)
-    room_io_inst = getattr(session, "_room_io", None)
-    if (
-        room_io_inst is not None
-        and getattr(room_io_inst, "_audio_output", None) is None
-    ):
-        room_io_inst._audio_output = fallback_output
-
-
-async def maybe_start_tavus_avatar(
-    *,
-    ctx: Any,
-    session: Any,
-    settings: Settings,
-    telemetry_tracker: TurnTelemetryTracker,
-    startup_timeout_seconds: float = AVATAR_STARTUP_TIMEOUT_SECONDS,
-) -> Any | None:
-    """Start opt-in Tavus CVI avatar with strict timeout and seamless voice-only fallback."""
-    if not parse_avatar_enabled(ctx):
-        telemetry_tracker.set_avatar_provider("none")
-        return None
-
-    room = getattr(ctx, "room", None)
-    if not has_tavus_credentials(settings):
-        logger.warning(
-            "Room requested avatar_enabled=true but Tavus credentials are incomplete; "
-            "falling back to voice-only mode"
-        )
-        telemetry_tracker.set_avatar_provider("none")
-        await publish_status_event(
-            room,
-            {
-                "status": "fallback_voice_only",
-                "avatar_enabled": False,
-                "provider": "none",
-                "reason": "Tavus credentials are incomplete (missing TAVUS_API_KEY, TAVUS_REPLICA_ID, or TAVUS_PERSONA_ID).",
-            },
-        )
-        return None
-
-    # livekit-plugins-tavus 1.9.7 maps deprecated replica_id/persona_id -> face_id/pal_id.
-    avatar = tavus.AvatarSession(
-        face_id=settings.TAVUS_REPLICA_ID,
-        pal_id=settings.TAVUS_PERSONA_ID,
-        api_key=settings.TAVUS_API_KEY,
-    )
-
-    async def _launch_avatar() -> None:
-        await avatar.start(session, room=room)
-        wait_for_join = getattr(avatar, "wait_for_join", None)
-        if callable(wait_for_join):
-            await wait_for_join(timeout=None)
-
-    try:
-        await asyncio.wait_for(_launch_avatar(), timeout=startup_timeout_seconds)
-    except Exception as exc:
-        reason = (
-            f"Tavus avatar startup timed out after {startup_timeout_seconds:.0f}s."
-            if isinstance(exc, TimeoutError)
-            else f"Tavus avatar startup failed: {exc}"
-        )
-        logger.warning(
-            "%s Falling back seamlessly to voice-only mode.",
-            reason,
-        )
-        try:
-            await avatar.aclose()
-        except Exception:
-            logger.debug("Ignoring error closing failed Tavus avatar", exc_info=True)
-        # Ensure RoomIO sets up standard voice output when session.start() runs next.
-        output = getattr(session, "output", None)
-        if output is not None:
-            output.audio = None
-        telemetry_tracker.set_avatar_provider("none")
-        await publish_status_event(
-            room,
-            {
-                "status": "fallback_voice_only",
-                "avatar_enabled": False,
-                "provider": "none",
-                "reason": reason,
-            },
-        )
-        return None
-
-    telemetry_tracker.set_avatar_provider("tavus-cvi")
-    await publish_status_event(
-        room,
-        {
-            "status": "avatar_active",
-            "avatar_enabled": True,
-            "provider": "tavus-cvi",
-            "max_avatar_seconds": settings.MAX_AVATAR_SECONDS,
-        },
-    )
-    return avatar
-
-
-async def run_avatar_timeout_guard(
-    *,
-    avatar: Any,
-    session: Any,
-    room: Any,
-    telemetry_tracker: TurnTelemetryTracker,
-    max_avatar_seconds: float,
-    restore_audio_fn: Callable[[Any, Any], Awaitable[None]] | None = None,
-) -> None:
-    """Stop the Tavus avatar cleanly at MAX_AVATAR_SECONDS while keeping voice active."""
-    if avatar is None or max_avatar_seconds <= 0:
-        return
-
-    try:
-        await asyncio.sleep(max_avatar_seconds)
-        logger.info(
-            "MAX_AVATAR_SECONDS (%.1fs) reached; stopping Tavus avatar and continuing voice-only",
-            max_avatar_seconds,
-        )
-        try:
-            await avatar.aclose()
-        except Exception:
-            logger.warning(
-                "Error closing Tavus avatar at MAX_AVATAR_SECONDS", exc_info=True
-            )
-
-        telemetry_tracker.set_avatar_provider("none")
-        await publish_status_event(
-            room,
-            {
-                "status": "avatar_stopped",
-                "avatar_enabled": False,
-                "provider": "none",
-                "reason": "max_avatar_seconds reached",
-            },
-        )
-
-        restorer = restore_audio_fn or restore_voice_audio_output
-        try:
-            await restorer(session, room)
-        except Exception:
-            logger.warning(
-                "Failed to restore voice-only audio output after avatar stop",
-                exc_info=True,
-            )
-    except asyncio.CancelledError:
-        return
-
-
 def prewarm(proc: JobProcess) -> None:
     """Preload Settings, Silero VAD, and HybridRetriever once per worker process."""
     _load_env_files()
@@ -670,7 +473,6 @@ async def entrypoint(ctx: JobContext) -> None:
         "llm": "gemini-flash",
         "tts": map_elevenlabs_tts_key(settings.ELEVEN_TTS_MODEL),
         "runtime": "livekit-cloud",
-        "avatar": "none",
     }
     telemetry_tracker = TurnTelemetryTracker(provider_stack=provider_stack)
     pending_tasks: set[asyncio.Task[Any]] = set()
@@ -710,16 +512,6 @@ async def entrypoint(ctx: JobContext) -> None:
         filler_delay_ms=settings.RETRIEVAL_FILLER_DELAY_MS,
     )
 
-    avatar: Any | None = None
-    if parse_avatar_enabled(ctx):
-        await ctx.connect()
-        avatar = await maybe_start_tavus_avatar(
-            ctx=ctx,
-            session=session,
-            settings=settings,
-            telemetry_tracker=telemetry_tracker,
-        )
-
     await session.start(
         agent=agent,
         room=ctx.room,
@@ -735,24 +527,9 @@ async def entrypoint(ctx: JobContext) -> None:
     )
     _track_task(timeout_task)
 
-    avatar_timeout_task: asyncio.Task[Any] | None = None
-    if avatar is not None:
-        avatar_timeout_task = asyncio.create_task(
-            run_avatar_timeout_guard(
-                avatar=avatar,
-                session=session,
-                room=ctx.room,
-                telemetry_tracker=telemetry_tracker,
-                max_avatar_seconds=float(settings.MAX_AVATAR_SECONDS),
-            )
-        )
-        _track_task(avatar_timeout_task)
-
     def _on_session_close(_ev: Any) -> None:
         if not timeout_task.done():
             timeout_task.cancel()
-        if avatar_timeout_task is not None and not avatar_timeout_task.done():
-            avatar_timeout_task.cancel()
 
     session.on("close", _on_session_close)
 

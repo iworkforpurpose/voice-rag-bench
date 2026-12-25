@@ -1,11 +1,7 @@
 'use client';
 
-import { Activity, AlertCircle, DollarSign, Gauge, Radio, Video, Volume2 } from 'lucide-react';
-import type {
-  AgentStatusPayload,
-  TokenAvatarMeta,
-  TurnTelemetryPayload,
-} from '@/lib/playground-types';
+import { Activity, DollarSign, Gauge, Radio, Volume2 } from 'lucide-react';
+import type { TurnTelemetryPayload } from '@/lib/playground-types';
 import { cn } from '@/lib/shadcn/utils';
 
 interface LatencyWaterfallHudProps {
@@ -13,15 +9,12 @@ interface LatencyWaterfallHudProps {
   turnCount: number;
   totalCostUsd: number;
   elapsedSeconds: number;
-  agentStatus: AgentStatusPayload | null;
-  tokenAvatarMeta: TokenAvatarMeta | null;
-  avatarSecondsRemaining: number | null;
 }
 
 interface HopSpec {
   key: keyof Pick<
     TurnTelemetryPayload,
-    'eot_ms' | 'asr_ms' | 'rag_ms' | 'llm_ttft_ms' | 'tts_ttfb_ms' | 'avatar_sync_ms'
+    'eot_ms' | 'asr_ms' | 'rag_ms' | 'llm_ttft_ms' | 'tts_ttfb_ms'
   >;
   label: string;
   colorClass: string;
@@ -34,12 +27,6 @@ const HOPS: readonly HopSpec[] = [
   { key: 'rag_ms', label: 'RAG', colorClass: 'bg-emerald-400', dotClass: 'bg-emerald-400' },
   { key: 'llm_ttft_ms', label: 'LLM TTFT', colorClass: 'bg-violet-400', dotClass: 'bg-violet-400' },
   { key: 'tts_ttfb_ms', label: 'TTS TTFB', colorClass: 'bg-amber-400', dotClass: 'bg-amber-400' },
-  {
-    key: 'avatar_sync_ms',
-    label: 'Avatar',
-    colorClass: 'bg-rose-400',
-    dotClass: 'bg-rose-400',
-  },
 ];
 
 function formatUsd(value: number, decimals: number = 4): string {
@@ -51,9 +38,6 @@ export function LatencyWaterfallHud({
   turnCount,
   totalCostUsd,
   elapsedSeconds,
-  agentStatus,
-  tokenAvatarMeta,
-  avatarSecondsRemaining,
 }: LatencyWaterfallHudProps) {
   const effectiveMinutes = Math.max(elapsedSeconds / 60, turnCount > 0 ? 1 / 60 : 0);
   const burnRatePerMin = effectiveMinutes > 0 ? totalCostUsd / effectiveMinutes : 0;
@@ -61,27 +45,6 @@ export function LatencyWaterfallHud({
   const hopTotal = latestTurn
     ? HOPS.reduce((acc, hop) => acc + Math.max(0, latestTurn[hop.key]), 0)
     : 0;
-
-  const isAvatarActive = agentStatus?.status === 'avatar_active' && agentStatus.avatar_enabled;
-  const isFallbackOrStopped =
-    agentStatus?.status === 'fallback_voice_only' ||
-    agentStatus?.status === 'avatar_stopped' ||
-    Boolean(tokenAvatarMeta?.downgraded);
-
-  const statusText = isAvatarActive
-    ? `Tavus Avatar Active${avatarSecondsRemaining !== null ? ` · ${avatarSecondsRemaining}s cap left` : ''}`
-    : agentStatus?.status === 'avatar_stopped'
-      ? '90s Avatar Cap Reached · Voice-Only'
-      : agentStatus?.status === 'fallback_voice_only'
-        ? 'Tavus Fallback · Voice-Only'
-        : tokenAvatarMeta?.downgraded
-          ? 'Daily Avatar Cap · Voice-Only'
-          : tokenAvatarMeta?.effectiveAvatar
-            ? 'Tavus Avatar Requested (90s Cap)'
-            : 'Voice-Only Mode';
-
-  const statusReason =
-    agentStatus?.reason ?? (tokenAvatarMeta?.downgraded ? tokenAvatarMeta.downgradeReason : null);
 
   return (
     <section
@@ -102,47 +65,25 @@ export function LatencyWaterfallHud({
           </span>
         </div>
 
-        {/* Running Session Cost Badge */}
-        <div
-          className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-emerald-300"
-          title="Running estimated session cost based on rag_core.telemetry.DEFAULT_PRICING"
-        >
-          <DollarSign className="size-3" aria-hidden="true" />
-          <span>{formatUsd(burnRatePerMin, 3)}/min</span>
-          <span className="opacity-60">·</span>
-          <span>{formatUsd(totalCostUsd, 4)} total</span>
-        </div>
-      </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-muted-foreground inline-flex items-center gap-1.5 font-mono text-[10px]">
+            <Volume2 className="size-3" aria-hidden="true" />
+            <span>
+              Turns: {turnCount} · {Math.floor(elapsedSeconds)}s
+            </span>
+          </span>
 
-      {/* Modality / rag.status live banner */}
-      <div
-        role="status"
-        aria-live="polite"
-        className={cn(
-          'mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs',
-          isAvatarActive
-            ? 'border-cyan-500/30 bg-cyan-500/10 text-cyan-200'
-            : isFallbackOrStopped
-              ? 'border-amber-500/30 bg-amber-500/10 text-amber-200'
-              : 'border-border/80 bg-muted/40 text-muted-foreground'
-        )}
-      >
-        <div className="flex items-center gap-2 font-mono text-[11px] font-medium">
-          {isAvatarActive ? (
-            <Video className="size-3.5 shrink-0 text-cyan-300" aria-hidden="true" />
-          ) : isFallbackOrStopped ? (
-            <AlertCircle className="size-3.5 shrink-0 text-amber-300" aria-hidden="true" />
-          ) : (
-            <Volume2 className="size-3.5 shrink-0" aria-hidden="true" />
-          )}
-          <span>{statusText}</span>
+          {/* Running Session Cost Badge */}
+          <div
+            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-emerald-300"
+            title="Running estimated session cost based on rag_core.telemetry.DEFAULT_PRICING"
+          >
+            <DollarSign className="size-3" aria-hidden="true" />
+            <span>{formatUsd(burnRatePerMin, 3)}/min</span>
+            <span className="opacity-60">·</span>
+            <span>{formatUsd(totalCostUsd, 4)} total</span>
+          </div>
         </div>
-        <span className="font-mono text-[10px] opacity-80">
-          Turns: {turnCount} · {Math.floor(elapsedSeconds)}s
-        </span>
-        {statusReason && (
-          <p className="w-full text-[11px] leading-snug opacity-90">{statusReason}</p>
-        )}
       </div>
 
       {/* Waterfall Stacked Bar */}
@@ -153,8 +94,8 @@ export function LatencyWaterfallHud({
             <span>Awaiting first completed turn telemetry...</span>
           </div>
           <p className="mt-1 text-[11px]">
-            Per-hop latencies (EOT, ASR, RAG, LLM TTFT, TTS TTFB, Avatar Sync) appear here after
-            each spoken reply.
+            Per-hop latencies (EOT, ASR, RAG, LLM TTFT, TTS TTFB) appear here after each spoken
+            reply.
           </p>
         </div>
       ) : (
@@ -193,7 +134,7 @@ export function LatencyWaterfallHud({
           </div>
 
           {/* Hop Readout Grid */}
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
             {HOPS.map((hop) => {
               const value = latestTurn[hop.key];
               return (

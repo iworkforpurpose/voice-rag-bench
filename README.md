@@ -1,8 +1,8 @@
 # voice-rag-bench
 
-Domain-agnostic, real-time multilingual (**English / Devanagari Hindi / Romanized Hinglish**) Voice & Avatar RAG benchmarking platform comparing **LiveKit Agents** and **Pipecat** over a single shared retrieval, guardrail, and telemetry engine ([`packages/rag_core`](packages/rag_core)).
+Domain-agnostic, real-time multilingual (**English / Devanagari Hindi / Romanized Hinglish**) Voice RAG benchmarking platform comparing **LiveKit Agents** and **Pipecat** over a single shared retrieval, guardrail, and telemetry engine ([`packages/rag_core`](packages/rag_core)).
 
-- **[Live App](https://voice-rag-bench.vercel.app)** · Playground (`/`), 16-Stack Matrix (`/benchmarks`), 100-Q Bilingual Eval Explorer (`/evals`)
+- **[Live App](https://voice-rag-bench.vercel.app)** · Playground (`/`), 8-Stack Matrix (`/benchmarks`), 100-Q Bilingual Eval Explorer (`/evals`)
 - **Decision Memo**: [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) · **Latest Eval Report**: [`docs/eval_latest.json`](docs/eval_latest.json)
 
 ![voice-rag-bench System Architecture](docs/architecture/system-diagram.svg)
@@ -11,7 +11,7 @@ Domain-agnostic, real-time multilingual (**English / Devanagari Hindi / Romanize
 
 ## 30-Second How to Test
 
-Open the **[Live App](https://voice-rag-bench.vercel.app)** (or `http://localhost:3000` locally), select **Voice-Only** (default, `$0.088/min`) or **Tavus Avatar (90s Cap)**, and trigger the three pre-loaded prompts:
+Open the **[Live App](https://voice-rag-bench.vercel.app)** (or `http://localhost:3000` locally), click **Start Voice Call**, and trigger the three pre-loaded prompts:
 
 | Prompt | What It Tests | Expected Behavior |
 | :--- | :--- | :--- |
@@ -21,8 +21,7 @@ Open the **[Live App](https://voice-rag-bench.vercel.app)** (or `http://localhos
 
 While connected, verify the WebRTC DataChannel sideband panels on the right HUD:
 - **`rag.citations`**: ranked chunks, `effective_year`, RRF scores, and snippets separate from spoken TTS.
-- **`rag.telemetry`**: live per-hop waterfall (`EOT`, `ASR`, `RAG`, `LLM TTFT`, `TTS TTFB`, `Avatar`) and running session USD burn rate.
-- **`rag.status`**: `avatar_active`, `avatar_stopped` (automatic handoff back to Voice-Only at `MAX_AVATAR_SECONDS=90`), or `fallback_voice_only` (on missing keys, 10s startup timeout, or daily cap).
+- **`rag.telemetry`**: live per-hop waterfall (`EOT`, `ASR`, `RAG`, `LLM TTFT`, `TTS TTFB`) and running session USD burn rate.
 
 ---
 
@@ -43,14 +42,13 @@ Evaluated across [`eval/questions_100.jsonl`](eval/questions_100.jsonl) (`100` q
 
 ## Architecture & Unit-Economics Takeaways (`docs/BENCHMARKS.md`)
 
-> **Measurement Boundary**: In [`docs/benchmarks.json`](docs/benchmarks.json) (`mode: "offline"`), local hybrid RAG latencies (`0.157–0.216 ms` with `deterministic_hash` embeddings) are directly measured while cloud hops use calibrated 5-sample profiles priced via `rag_core.telemetry.DEFAULT_PRICING` (`3.0 turns/min`, `1,200` input / `120` output tokens, `320` TTS chars/turn).
+> **Measurement Boundary**: In [`docs/benchmarks.json`](docs/benchmarks.json) (`mode: "offline"`), local hybrid RAG latencies (`0.157–0.207 ms` with `deterministic_hash` embeddings) are directly measured while cloud hops use calibrated 5-sample profiles priced via `rag_core.telemetry.DEFAULT_PRICING` (`3.0 turns/min`, `1,200` input / `120` output tokens, `320` TTS chars/turn).
 
 | Comparison Dimension | Primary Finding | Latency Delta (Avg p50 / p95) | Cost / Trade-Off |
 | :--- | :--- | :--- | :--- |
-| **LiveKit Agents vs. Pipecat** | LiveKit is faster at equal runtime cost (`$0.010/min`) and adds native WebRTC DataChannels + `lk agent debugger`/`simulate` | **772.7 / 931.6 ms** vs. 789.7 / 950.8 ms (**-17.0 / -19.2 ms**) | Both import `packages/rag_core` directly; Pipecat (`services/pipecat_parity`) eliminates vendor lock-in |
-| **Deepgram Nova-3 Multi vs. Flux** | Flux cuts end-of-turn + ASR delay; Nova-3 Multi stays the multilingual baseline for Hindi/Hinglish code-switching | Flux **746.7 / 900.3 ms** vs. Nova-3 **815.7 / 982.1 ms** (**-69.0 / -81.8 ms**) | Nova-3 `$0.0052/min` vs. Flux `$0.0065/min` (`+$0.0013/min`) |
-| **ElevenLabs Flash v2.5 vs. v4** | Flash v2.5 delivers sub-900 ms voice p95; v4 (`eleven_v4`) trades speed/cost for dialogue prosody | Flash **737.7 / 888.4 ms** vs. v4 **824.7 / 994.0 ms** (**-87.0 ms** TTFB) | Flash `$0.0720/min` TTS vs. v4 `$0.0960/min` (**-25%** TTS cost) |
-| **Voice-Only vs. 90s-Gated Tavus** | Always-on Tavus CVI (`$0.350/min`) is **76–80%** of total COGS and pushes `v4` / `Nova-3` p95 past `1,000 ms` | Voice **733.2 / 878.8 ms** vs. Avatar **829.2 / 1,003.6 ms** (**+96.0 / +124.8 ms**) | At **10,000 min/mo** (Nova-3 + Flash v2.5): Voice-Only `$877.04` (**-80.0%**); opt-in 90s-gated (20% opt-in / 10% duty) `$1,227.04` (**-72.0%**, saving `$3,150/mo` vs. `$4,377.04` always-on) |
+| **LiveKit Agents vs. Pipecat** | LiveKit is faster at equal runtime cost (`$0.010/min`) and adds native WebRTC DataChannels + `lk agent debugger`/`simulate` | **724.7 / 869.2 ms** vs. 741.7 / 888.4 ms (**-17.0 / -19.2 ms**) | Both import `packages/rag_core` directly; Pipecat (`services/pipecat_parity`) eliminates vendor lock-in |
+| **Deepgram Nova-3 Multi vs. Flux** | Flux cuts end-of-turn + ASR delay; Nova-3 Multi stays the multilingual baseline for Hindi/Hinglish code-switching | Flux **698.7 / 837.9 ms** vs. Nova-3 **767.7 / 919.7 ms** (**-69.0 / -81.8 ms**) | Nova-3 `$0.0052/min` vs. Flux `$0.0065/min` (`+$0.0013/min`) |
+| **ElevenLabs Flash v2.5 vs. v4** | Flash v2.5 delivers the fastest TTFB (`155 ms` vs `242 ms`); v4 (`eleven_v4`) trades speed/cost for dialogue prosody | Flash **689.7 / 826.0 ms** vs. v4 **776.7 / 931.6 ms** (**-87.0 ms** TTFB) | Flash `$0.0720/min` TTS vs. v4 `$0.0960/min` (**-25%** TTS cost) |
 
 ---
 
@@ -62,7 +60,7 @@ voice-rag-bench/
 ├── data/packs/pacific_crest_uni/ # 16 Markdown knowledge docs (YAML frontmatter, 2027 active + 2026 archived)
 ├── agent/                      # LiveKit Agents (~1.8) runtime importing rag-core + DataChannel telemetry bridge
 ├── services/pipecat_parity/    # Pipecat PipelineWorker parity runtime importing rag-core
-├── web/                        # Next.js 15 app (/, /benchmarks, /evals, POST /api/token with 5m JWT + IP rate limit + Tavus cap)
+├── web/                        # Next.js 15 app (/, /benchmarks, /evals, POST /api/token with 5m JWT + IP rate limit)
 ├── eval/                       # 100-question bilingual dataset (questions_100.jsonl), run_eval.py, run_audio_bench.py
 ├── docs/                       # BENCHMARKS.md, benchmarks.json, eval_latest.json, architecture/system-diagram.svg
 └── .github/workflows/          # ci.yml (ruff + pytest) and weekly-eval.yml (100-question bilingual eval)
@@ -126,7 +124,7 @@ uv run --project packages/rag_core pytest eval/ -v
 cd web && pnpm lint && pnpm sync:data
 ```
 
-Reproduce the 100-question bilingual evaluation and 16-configuration benchmark matrix:
+Reproduce the 100-question bilingual evaluation and 8-configuration benchmark matrix:
 
 ```bash
 # Retrieval-only 100-question eval with CI regression gates
@@ -143,7 +141,7 @@ uv run --project packages/rag_core python eval/run_eval.py \
   --min-refusal 0.85 \
   --output docs/eval_latest.json
 
-# 16-stack audio & avatar benchmark matrix (--mode measured for live APIs)
+# 8-stack voice benchmark matrix (--mode measured for live APIs)
 uv run --project packages/rag_core python eval/run_audio_bench.py \
   --mode offline \
   --output docs/benchmarks.json

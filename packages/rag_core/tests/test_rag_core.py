@@ -364,21 +364,19 @@ def test_telemetry_latency_and_unit_cost_estimation() -> None:
         rag_ms=18.2,
         llm_ttft_ms=210.3,
         tts_ttfb_ms=160.0,
-        avatar_sync_ms=45.0,
     )
-    assert e2e == 699.0
+    assert e2e == 654.0
+    assert not hasattr(DEFAULT_PRICING, "avatar_per_min_usd")
 
     stack = {
         "stt": "deepgram-nova-3-multi",
         "llm": "gemini-flash",
         "tts": "elevenlabs-flash-v2.5",
         "runtime": "livekit-cloud",
-        "avatar": "tavus-cvi",
     }
     expected_cost = round(
         (30.0 / 60.0) * DEFAULT_PRICING.stt_per_min_usd["deepgram-nova-3-multi"]
         + (30.0 / 60.0) * DEFAULT_PRICING.runtime_per_min_usd["livekit-cloud"]
-        + (30.0 / 60.0) * DEFAULT_PRICING.avatar_per_min_usd["tavus-cvi"]
         + (400 / 1000.0) * DEFAULT_PRICING.tts_per_1k_chars_usd["elevenlabs-flash-v2.5"]
         + (1500 / 1_000_000.0) * 0.10
         + (120 / 1_000_000.0) * 0.40,
@@ -391,23 +389,22 @@ def test_telemetry_latency_and_unit_cost_estimation() -> None:
         rag_ms=18.2,
         llm_ttft_ms=210.3,
         tts_ttfb_ms=160.0,
-        avatar_sync_ms=45.0,
         audio_seconds=30.0,
         input_tokens=1500,
         output_tokens=120,
         tts_chars=400,
         provider_stack=stack,
     )
-    assert telemetry.e2e_ms == 699.0
+    assert telemetry.e2e_ms == 654.0
     assert telemetry.estimated_cost_usd == expected_cost
+    assert not hasattr(telemetry, "avatar_sync_ms")
 
-    # Verify Pipecat + Flux + ElevenLabs v4 without avatar
+    # Verify Pipecat + Flux + ElevenLabs v4 voice stack
     pipecat_stack = {
         "stt": "deepgram-flux-multi",
         "llm": "gemini-flash",
         "tts": "elevenlabs-v4",
         "runtime": "pipecat-cloud",
-        "avatar": "none",
     }
     per_min = estimate_cost_per_minute_usd(
         provider_stack=pipecat_stack,

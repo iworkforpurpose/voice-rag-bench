@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "rag-core"
 version = "0.1.0"
-description = "Domain-agnostic hybrid RAG core for real-time multilingual voice and avatar agents"
+description = "Domain-agnostic hybrid RAG core for real-time multilingual voice agents"
 requires-python = ">=3.12"
 dependencies = [
     "pydantic-settings>=2.6",

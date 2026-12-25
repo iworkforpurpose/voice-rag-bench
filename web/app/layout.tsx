@@ -53,11 +53,11 @@ export default function RootLayout({ children }: RootLayoutProps) {
       )}
     >
       <head>
-        <title>voice-rag-bench · Real-Time Multilingual Voice &amp; Avatar RAG</title>
+        <title>voice-rag-bench · Real-Time Multilingual Voice RAG</title>
         <meta name="color-scheme" content="dark light" />
         <meta
           name="description"
-          content="Domain-agnostic bilingual Voice & Avatar RAG benchmarking platform comparing LiveKit Agents and Pipecat."
+          content="Domain-agnostic bilingual Voice RAG benchmarking platform comparing LiveKit Agents and Pipecat."
         />
       </head>
       <body className="min-h-svh overflow-x-hidden">

@@ -21,7 +21,6 @@ dependencies = [
     { name = "livekit-plugins-elevenlabs" },
     { name = "livekit-plugins-google" },
     { name = "livekit-plugins-silero" },
-    { name = "livekit-plugins-tavus" },
     { name = "python-dotenv" },
     { name = "rag-core" },
 ]
@@ -41,7 +40,6 @@ requires-dist = [
     { name = "livekit-plugins-elevenlabs", specifier = ">=1.9.7" },
     { name = "livekit-plugins-google", specifier = ">=1.9.7" },
     { name = "livekit-plugins-silero", specifier = ">=1.9.7" },
-    { name = "livekit-plugins-tavus", specifier = ">=1.9.7" },
     { name = "python-dotenv" },
     { name = "rag-core", editable = "../packages/rag_core" },
 ]
@@ -1226,18 +1224,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/bd/30/814b7eae815ddb3c75fc83510272d702ffe8e5198f005d61d33cd9e8692b/livekit_plugins_silero-1.9.7.tar.gz", hash = "sha256:fabb3d90af1c24a7cb15c9d148e2253f8909be53b5faed36a333e70456775881", size = 1955785, upload-time = "2026-12-22T21:04:44.903Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/8f/4a/1b3292a145734ab3b747ad7d418c35ad3980fad6c4fcf220f844481f5e13/livekit_plugins_silero-1.9.7-py3-none-any.whl", hash = "sha256:6731d5fe2662c57a8bb788253dfc505702fca89b8fd0811ed76949ff02a8b6a3", size = 3903421, upload-time = "2026-12-22T21:04:43.4Z" },
-]
-
-[[package]]
-name = "livekit-plugins-tavus"
-version = "1.9.7"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "livekit-agents" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/e8/f8/e2525ab274c9c3b6284817f57cb05dd7d866c0d5fff5e7ea0312105ce741/livekit_plugins_tavus-1.9.7.tar.gz", hash = "sha256:8a245a98b0e13eaced42b7c1e4a023692155a5abc7b57825701e865de573ef2a", size = 7542, upload-time = "2026-12-22T21:05:32.84Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/fa/61/36f9efb650f7ff6905b595e45e16b46f23ad1d4623472da1116aa893b71a/livekit_plugins_tavus-1.9.7-py3-none-any.whl", hash = "sha256:510f910e0846c32e873cc5512b23891a10e896827aee716aec3502afbf90021f", size = 8303, upload-time = "2026-12-22T21:05:31.766Z" },
 ]
 
 [[package]]

@@ -2,13 +2,10 @@
 
 from __future__ import annotations
 
-import json
 import logging
-from collections.abc import Mapping
 from typing import Any
 
 from livekit.agents import metrics
-from livekit.agents.metrics.base import AvatarMetrics
 from rag_core.models import TurnTelemetry
 from rag_core.telemetry import build_turn_telemetry
 
@@ -16,7 +13,6 @@ logger = logging.getLogger("agent.telemetry")
 
 CITATIONS_TOPIC = "rag.citations"
 TELEMETRY_TOPIC = "rag.telemetry"
-STATUS_TOPIC = "rag.status"
 
 
 def map_elevenlabs_tts_key(model_name: str) -> str:
@@ -55,13 +51,6 @@ async def publish_turn_telemetry(room: Any, telemetry: TurnTelemetry) -> bool:
     return await publish_data_json(room, TELEMETRY_TOPIC, payload_json)
 
 
-async def publish_status_event(room: Any, payload: Mapping[str, Any]) -> bool:
-    """Publish a structured JSON status payload on rag.status."""
-    payload_json = json.dumps(dict(payload))
-    logger.info("agent_status %s", payload_json)
-    return await publish_data_json(room, STATUS_TOPIC, payload_json)
-
-
 class TurnTelemetryTracker:
     """Aggregates per-hop SDK metrics and latest RAG latency into TurnTelemetry."""
 
@@ -72,16 +61,9 @@ class TurnTelemetryTracker:
         self.asr_ms = 0.0
         self.rag_ms = 0.0
         self.llm_ttft_ms = 0.0
-        self.avatar_sync_ms = 0.0
         self.audio_seconds = 0.0
         self.input_tokens = 0
         self.output_tokens = 0
-
-    def set_avatar_provider(self, avatar_provider: str) -> None:
-        """Update the active avatar provider key reflected in per-turn cost telemetry."""
-        self.provider_stack["avatar"] = avatar_provider
-        if avatar_provider == "none":
-            self.avatar_sync_ms = 0.0
 
     def record_rag_ms(self, latency_ms: float) -> None:
         """Record the latest hybrid RAG retrieval duration (ms) for the active turn."""
@@ -93,7 +75,6 @@ class TurnTelemetryTracker:
         self.asr_ms = 0.0
         self.rag_ms = 0.0
         self.llm_ttft_ms = 0.0
-        self.avatar_sync_ms = 0.0
         self.audio_seconds = 0.0
         self.input_tokens = 0
         self.output_tokens = 0
@@ -121,13 +102,6 @@ class TurnTelemetryTracker:
             self.output_tokens += max(0, int(metric.completion_tokens))
             return None
 
-        if isinstance(metric, AvatarMetrics):
-            if metric.playback_latency > 0.0:
-                self.avatar_sync_ms = round(
-                    max(0.0, float(metric.playback_latency)) * 1000.0, 3
-                )
-            return None
-
         if isinstance(metric, metrics.TTSMetrics):
             if metric.recovery or metric.cancelled:
                 return None
@@ -140,11 +114,6 @@ class TurnTelemetryTracker:
                 else max(0.0, float(metric.audio_duration))
             )
             turn_id = metric.speech_id or f"turn-{self._turn_counter:04d}"
-            avatar_sync_ms = (
-                self.avatar_sync_ms
-                if self.provider_stack.get("avatar", "none") != "none"
-                else 0.0
-            )
             telemetry = build_turn_telemetry(
                 turn_id=turn_id,
                 eot_ms=self.eot_ms,
@@ -152,7 +121,6 @@ class TurnTelemetryTracker:
                 rag_ms=self.rag_ms,
                 llm_ttft_ms=self.llm_ttft_ms,
                 tts_ttfb_ms=tts_ttfb_ms,
-                avatar_sync_ms=avatar_sync_ms,
                 audio_seconds=audio_secs,
                 input_tokens=self.input_tokens,
                 output_tokens=self.output_tokens,

@@ -61,7 +61,6 @@ class TurnTelemetry(BaseModel):
     rag_ms: float = Field(ge=0.0)
     llm_ttft_ms: float = Field(ge=0.0)
     tts_ttfb_ms: float = Field(ge=0.0)
-    avatar_sync_ms: float = Field(ge=0.0)
     e2e_ms: float = Field(ge=0.0)
     estimated_cost_usd: float = Field(ge=0.0)
     provider_stack: dict[str, str]

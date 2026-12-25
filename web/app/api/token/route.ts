@@ -7,7 +7,7 @@ import {
   type VideoGrant,
 } from 'livekit-server-sdk';
 import { randomUUID } from 'node:crypto';
-import { applyDailyAvatarCap, checkIpRateLimit, extractClientIp } from '@/lib/token-guard';
+import { checkIpRateLimit, extractClientIp } from '@/lib/token-guard';
 
 type ConnectionDetails = {
   serverUrl: string;
@@ -15,10 +15,6 @@ type ConnectionDetails = {
   participantName: string;
   participantToken: string;
   agentName: string;
-  avatar_enabled: boolean;
-  avatar_downgraded: boolean;
-  avatar_downgrade_reason: string | null;
-  avatar_cap_remaining: number;
   rate_limit_remaining: number;
   ttl_seconds: number;
 };
@@ -28,19 +24,6 @@ const TOKEN_TTL = '5m';
 const TOKEN_TTL_SECONDS = 300;
 
 export const revalidate = 0;
-
-function parseJsonObject(raw: string | undefined): Record<string, unknown> {
-  if (!raw || !raw.trim()) return {};
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      return parsed as Record<string, unknown>;
-    }
-  } catch {
-    // Ignore malformed metadata JSON and rebuild clean structured metadata below.
-  }
-  return {};
-}
 
 export async function POST(req: Request) {
   const apiKey = process.env.LIVEKIT_API_KEY;
@@ -101,26 +84,10 @@ export async function POST(req: Request) {
       }
     }
 
-    const metadataFromDispatch = parseJsonObject(requestedAgent?.metadata);
-    const metadataFromRoom = parseJsonObject(requestedRoomConfig?.metadata);
-    const requestedAvatar =
-      typeof body?.avatar_enabled === 'boolean'
-        ? body.avatar_enabled
-        : metadataFromDispatch.avatar_enabled === true || metadataFromRoom.avatar_enabled === true;
-
-    const avatarDecision = applyDailyAvatarCap(requestedAvatar);
-    const effectiveMetadata = JSON.stringify({
-      ...metadataFromRoom,
-      ...metadataFromDispatch,
-      avatar_enabled: avatarDecision.avatarEnabled,
-    });
-
     const roomConfig = new RoomConfiguration({
-      metadata: effectiveMetadata,
       agents: [
         new RoomAgentDispatch({
           agentName: configuredAgentName,
-          metadata: effectiveMetadata,
         }),
       ],
     });
@@ -144,10 +111,6 @@ export async function POST(req: Request) {
       participantName,
       participantToken,
       agentName: configuredAgentName,
-      avatar_enabled: avatarDecision.avatarEnabled,
-      avatar_downgraded: avatarDecision.avatarDowngraded,
-      avatar_downgrade_reason: avatarDecision.downgradeReason,
-      avatar_cap_remaining: avatarDecision.remainingToday,
       rate_limit_remaining: rateLimit.remaining,
       ttl_seconds: TOKEN_TTL_SECONDS,
     };

@@ -1,9 +1,5 @@
-import { DollarSign, Gauge, Layers, ShieldCheck, Zap } from 'lucide-react';
-import {
-  type BenchmarkComparisonRow,
-  type BenchmarkConfiguration,
-  getBenchmarksData,
-} from '@/lib/dashboard-data';
+import { DollarSign, Gauge, GitCompareArrows, Layers, Zap } from 'lucide-react';
+import { type BenchmarkComparisonRow, getBenchmarksData } from '@/lib/dashboard-data';
 import { cn } from '@/lib/shadcn/utils';
 
 export const dynamic = 'force-static';
@@ -21,76 +17,6 @@ function formatMonthly(usdPerMin: number, minutes: number): string {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
-}
-
-interface UnitCostScenario {
-  group: string;
-  mode: string;
-  blendedPerMin: number;
-  alwaysOnPerMin: number;
-  highlight?: boolean;
-}
-
-function buildUnitCostScenarios(configs: BenchmarkConfiguration[]): UnitCostScenario[] {
-  const byId = new Map(configs.map((cfg) => [cfg.id, cfg]));
-
-  const specs = [
-    {
-      group: 'LiveKit + Nova-3 Multi + Flash v2.5 (Cost Floor)',
-      voiceId: 'livekit__deepgram-nova-3-multi__elevenlabs-flash-v2.5__voice_only',
-      avatarId: 'livekit__deepgram-nova-3-multi__elevenlabs-flash-v2.5__avatar',
-    },
-    {
-      group: 'LiveKit + Flux Multi + Flash v2.5 (Latency Floor)',
-      voiceId: 'livekit__deepgram-flux-multi__elevenlabs-flash-v2.5__voice_only',
-      avatarId: 'livekit__deepgram-flux-multi__elevenlabs-flash-v2.5__avatar',
-    },
-    {
-      group: 'LiveKit + Nova-3 Multi + ElevenLabs v4 (Expressive TTS)',
-      voiceId: 'livekit__deepgram-nova-3-multi__elevenlabs-v4__voice_only',
-      avatarId: 'livekit__deepgram-nova-3-multi__elevenlabs-v4__avatar',
-    },
-  ];
-
-  const rows: UnitCostScenario[] = [];
-  for (const spec of specs) {
-    const voiceCfg = byId.get(spec.voiceId);
-    const avatarCfg = byId.get(spec.avatarId);
-    if (!voiceCfg || !avatarCfg) continue;
-
-    const voiceCost = voiceCfg.cost_per_minute_usd;
-    const avatarCost = avatarCfg.cost_per_minute_usd;
-    const avatarAddon = Math.max(0, avatarCost - voiceCost);
-
-    rows.push(
-      {
-        group: spec.group,
-        mode: 'Voice-Only (Default)',
-        blendedPerMin: voiceCost,
-        alwaysOnPerMin: avatarCost,
-        highlight: true,
-      },
-      {
-        group: spec.group,
-        mode: 'Hybrid 90s-Gated (20% opt-in / 10% duty)',
-        blendedPerMin: voiceCost + 0.1 * avatarAddon,
-        alwaysOnPerMin: avatarCost,
-      },
-      {
-        group: spec.group,
-        mode: 'Hybrid 90s-Gated (100% opt-in / 50% cap)',
-        blendedPerMin: voiceCost + 0.5 * avatarAddon,
-        alwaysOnPerMin: avatarCost,
-      },
-      {
-        group: spec.group,
-        mode: 'Always-On Tavus CVI Avatar',
-        blendedPerMin: avatarCost,
-        alwaysOnPerMin: avatarCost,
-      }
-    );
-  }
-  return rows;
 }
 
 function ComparisonCard({
@@ -186,31 +112,28 @@ function ComparisonCard({
 
 export default async function BenchmarksPage() {
   const data = await getBenchmarksData();
-  const sortedConfigs = [...data.configurations].sort(
+  const sortedByLatency = [...data.configurations].sort(
     (a, b) => a.latency_p50_ms.e2e_ms - b.latency_p50_ms.e2e_ms
   );
-  const fastestVoice = sortedConfigs.find((c) => c.mode === 'voice_only') ?? sortedConfigs[0];
-  const cheapestVoice = [...data.configurations].sort(
-    (a, b) => a.cost_per_minute_usd - b.cost_per_minute_usd
-  )[0];
-  const unitCostScenarios = buildUnitCostScenarios(data.configurations);
+  const sortedByCost = [...data.configurations].sort(
+    (a, b) =>
+      a.cost_per_minute_usd - b.cost_per_minute_usd ||
+      a.latency_p50_ms.e2e_ms - b.latency_p50_ms.e2e_ms
+  );
+  const fastestVoice = sortedByLatency[0];
+  const cheapestVoice = sortedByCost[0];
 
   const defaultVoiceMonthly10k = cheapestVoice ? cheapestVoice.cost_per_minute_usd * 10_000 : 0;
-  const matchedAlwaysOn = data.configurations.find(
-    (c) =>
-      c.orchestration === cheapestVoice?.orchestration &&
-      c.asr === cheapestVoice?.asr &&
-      c.tts === cheapestVoice?.tts &&
-      c.mode === 'avatar'
-  );
-  const hybrid20PctPerMin =
-    cheapestVoice && matchedAlwaysOn
-      ? cheapestVoice.cost_per_minute_usd +
-        0.1 * (matchedAlwaysOn.cost_per_minute_usd - cheapestVoice.cost_per_minute_usd)
+  const livekitSummary = data.comparisons.by_orchestration.find((r) => r.key === 'livekit');
+  const pipecatSummary = data.comparisons.by_orchestration.find((r) => r.key === 'pipecat');
+  const orchestrationP50Delta =
+    livekitSummary && pipecatSummary
+      ? livekitSummary.avg_p50_e2e_ms - pipecatSummary.avg_p50_e2e_ms
       : 0;
-  const alwaysOnMonthly10k = matchedAlwaysOn ? matchedAlwaysOn.cost_per_minute_usd * 10_000 : 0;
-  const hybridMonthly10k = hybrid20PctPerMin * 10_000;
-  const savingsAt10k = Math.max(0, alwaysOnMonthly10k - hybridMonthly10k);
+  const orchestrationP95Delta =
+    livekitSummary && pipecatSummary
+      ? livekitSummary.avg_p95_e2e_ms - pipecatSummary.avg_p95_e2e_ms
+      : 0;
 
   const avgRagMs =
     data.queries.length > 0
@@ -224,7 +147,7 @@ export default async function BenchmarksPage() {
         <div>
           <span className="border-primary/30 bg-primary/10 text-primary inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[11px] font-medium">
             <Layers className="size-3.5" aria-hidden="true" />
-            16-Matrix Latency &amp; Unit Economics
+            8-Stack Voice Latency &amp; Unit Economics
           </span>
           <h1 className="mt-3 text-2xl font-semibold tracking-tight sm:text-3xl">
             Architecture &amp; Provider Benchmarks
@@ -292,14 +215,13 @@ export default async function BenchmarksPage() {
 
         <div className="border-border bg-card rounded-xl border p-4">
           <div className="text-muted-foreground flex items-center justify-between font-mono text-[11px] uppercase">
-            <span>90s-Gated Avatar Savings</span>
-            <ShieldCheck className="text-primary size-4" aria-hidden="true" />
+            <span>LiveKit vs. Pipecat</span>
+            <GitCompareArrows className="text-primary size-4" aria-hidden="true" />
           </div>
-          <p className="mt-2 font-mono text-2xl font-bold">
-            ${savingsAt10k.toLocaleString('en-US', { maximumFractionDigits: 0 })}/mo
-          </p>
+          <p className="mt-2 font-mono text-2xl font-bold">{orchestrationP50Delta.toFixed(1)} ms</p>
           <p className="text-muted-foreground mt-1 text-xs">
-            At 10k min/mo (20% opt-in / 10% duty vs always-on Tavus CVI)
+            Avg p50 delta ({orchestrationP95Delta.toFixed(1)} ms p95) at identical $0.010/min
+            runtime
           </p>
         </div>
 
@@ -315,12 +237,12 @@ export default async function BenchmarksPage() {
         </div>
       </section>
 
-      {/* 4 Dimension Comparison Tables */}
-      <section aria-label="Provider dimension comparisons" className="grid gap-4 lg:grid-cols-2">
+      {/* 3 Voice Dimension Comparison Tables */}
+      <section aria-label="Provider dimension comparisons" className="grid gap-4 lg:grid-cols-3">
         <ComparisonCard
           id="cmp-orchestration"
           title="LiveKit Agents vs. Pipecat"
-          subtitle="Averaged across all ASR, TTS, and modality configurations."
+          subtitle="Averaged across all voice ASR and TTS combinations."
           rows={data.comparisons.by_orchestration}
         />
         <ComparisonCard
@@ -335,12 +257,6 @@ export default async function BenchmarksPage() {
           subtitle="Ultra-low TTFB voice synthesis vs dialogue prosody model."
           rows={data.comparisons.by_tts}
         />
-        <ComparisonCard
-          id="cmp-mode"
-          title="Voice-Only vs. Tavus CVI Avatar"
-          subtitle="Sub-900ms voice baseline vs +96ms lip-sync & $0.350/min avatar cost."
-          rows={data.comparisons.by_mode}
-        />
       </section>
 
       {/* 1,000 vs 10,000 min/month Unit-Cost Breakdown */}
@@ -353,8 +269,7 @@ export default async function BenchmarksPage() {
             Monthly Unit-Cost Breakdown (1,000 vs. 10,000 min/month)
           </h2>
           <p className="text-muted-foreground mt-1 text-xs">
-            Models default Voice-Only, 90s-gated hybrid opt-in (180s session cap), and Always-On
-            Tavus CVI deployments.
+            All 8 voice-only stacks sorted by blended $/min (3.0 turns/min, 180s max session).
           </p>
         </div>
 
@@ -366,12 +281,13 @@ export default async function BenchmarksPage() {
         >
           <table className="data-table data-table-stackable text-left text-xs">
             <caption className="sr-only">
-              Monthly unit-cost breakdown at 1,000 and 10,000 minutes per month
+              Monthly unit-cost breakdown across 8 voice configurations at 1,000 and 10,000 minutes
+              per month
             </caption>
             <thead>
               <tr className="border-border text-muted-foreground border-b font-mono text-[10px] uppercase">
                 <th scope="col" className="px-4 py-2.5 font-medium sm:px-6">
-                  Stack &amp; Deployment Mode
+                  Voice Stack
                 </th>
                 <th scope="col" className="px-3 py-2.5 text-right font-medium">
                   Blended $/min
@@ -383,51 +299,47 @@ export default async function BenchmarksPage() {
                   10,000 min / mo
                 </th>
                 <th scope="col" className="px-4 py-2.5 text-right font-medium sm:px-6">
-                  vs. Always-On
+                  vs. Cost Floor
                 </th>
               </tr>
             </thead>
             <tbody className="divide-border/60 divide-y">
-              {unitCostScenarios.map((row) => {
-                const savingsPct =
-                  row.alwaysOnPerMin > 0
-                    ? ((row.blendedPerMin - row.alwaysOnPerMin) / row.alwaysOnPerMin) * 100
-                    : 0;
-                const isBaseline = Math.abs(savingsPct) < 0.05;
+              {sortedByCost.map((cfg) => {
+                const floorCost = cheapestVoice?.cost_per_minute_usd ?? cfg.cost_per_minute_usd;
+                const deltaPct =
+                  floorCost > 0 ? ((cfg.cost_per_minute_usd - floorCost) / floorCost) * 100 : 0;
+                const isFloor = Math.abs(deltaPct) < 0.05;
                 return (
                   <tr
-                    key={`${row.group}-${row.mode}`}
-                    className={cn(
-                      'hover:bg-muted/30 transition-colors',
-                      row.highlight && 'bg-primary/5'
-                    )}
+                    key={cfg.id}
+                    className={cn('hover:bg-muted/30 transition-colors', isFloor && 'bg-primary/5')}
                   >
                     <th scope="row" className="px-4 py-2.5 font-medium sm:px-6">
-                      <span className="text-muted-foreground block font-mono text-[10px]">
-                        {row.group}
+                      <span className="text-xs font-semibold">
+                        {cfg.orchestration_label} · {cfg.asr_label.replace(' Multi', '')} ·{' '}
+                        {cfg.tts_label.replace('ElevenLabs ', '')}
                       </span>
-                      <span className="text-xs font-semibold">{row.mode}</span>
                     </th>
                     <td data-label="Blended $/min" className="px-3 py-2.5 text-right font-mono">
-                      ${row.blendedPerMin.toFixed(6)}
+                      ${cfg.cost_per_minute_usd.toFixed(6)}
                     </td>
                     <td data-label="1,000 min/mo" className="px-3 py-2.5 text-right font-mono">
-                      {formatMonthly(row.blendedPerMin, 1000)}
+                      {formatMonthly(cfg.cost_per_minute_usd, 1000)}
                     </td>
                     <td
                       data-label="10,000 min/mo"
                       className="px-3 py-2.5 text-right font-mono font-semibold"
                     >
-                      {formatMonthly(row.blendedPerMin, 10000)}
+                      {formatMonthly(cfg.cost_per_minute_usd, 10000)}
                     </td>
                     <td
-                      data-label="vs. Always-On"
+                      data-label="vs. Cost Floor"
                       className={cn(
                         'px-4 py-2.5 text-right font-mono sm:px-6',
-                        isBaseline ? 'text-muted-foreground' : 'font-semibold text-emerald-400'
+                        isFloor ? 'font-semibold text-emerald-400' : 'text-muted-foreground'
                       )}
                     >
-                      {isBaseline ? 'Baseline' : `${savingsPct.toFixed(1)}%`}
+                      {isFloor ? 'Cost Floor' : `+${deltaPct.toFixed(1)}%`}
                     </td>
                   </tr>
                 );
@@ -437,14 +349,14 @@ export default async function BenchmarksPage() {
         </div>
       </section>
 
-      {/* Full 16-Configuration Matrix */}
+      {/* Full 8-Configuration Matrix */}
       <section className="border-border bg-card rounded-xl border">
         <div className="border-border/80 border-b px-4 py-3.5 sm:px-6">
           <h2
-            id="matrix-16-heading"
+            id="matrix-8-heading"
             className="font-mono text-xs font-semibold tracking-wider uppercase"
           >
-            Full 16-Configuration Latency &amp; Cost Matrix
+            Full 8-Configuration Latency &amp; Cost Matrix
           </h2>
           <p className="text-muted-foreground mt-1 text-xs">
             Sorted by p50 E2E latency ascending. Scroll horizontally on narrow screens (keyboard
@@ -452,15 +364,10 @@ export default async function BenchmarksPage() {
           </p>
         </div>
 
-        <div
-          tabIndex={0}
-          role="region"
-          aria-labelledby="matrix-16-heading"
-          className="table-region"
-        >
+        <div tabIndex={0} role="region" aria-labelledby="matrix-8-heading" className="table-region">
           <table className="data-table text-left text-xs whitespace-nowrap">
             <caption className="sr-only">
-              Full 16-configuration per-hop latency and unit-cost matrix
+              Full 8-configuration per-hop latency and unit-cost matrix
             </caption>
             <thead>
               <tr className="border-border text-muted-foreground border-b font-mono text-[10px] uppercase">
@@ -483,9 +390,6 @@ export default async function BenchmarksPage() {
                   TTS p50
                 </th>
                 <th scope="col" className="px-3 py-2.5 text-right font-medium">
-                  Avatar p50
-                </th>
-                <th scope="col" className="px-3 py-2.5 text-right font-medium">
                   E2E p50
                 </th>
                 <th scope="col" className="px-3 py-2.5 text-right font-medium">
@@ -497,7 +401,7 @@ export default async function BenchmarksPage() {
               </tr>
             </thead>
             <tbody className="divide-border/60 divide-y">
-              {sortedConfigs.map((cfg, idx) => (
+              {sortedByLatency.map((cfg, idx) => (
                 <tr key={cfg.id} className="hover:bg-muted/30 transition-colors">
                   <th scope="row" className="px-4 py-2.5 font-medium sm:px-6">
                     <div className="flex items-center gap-2">
@@ -506,17 +410,7 @@ export default async function BenchmarksPage() {
                       </span>
                       <span>
                         {cfg.orchestration_label} · {cfg.asr_label.replace(' Multi', '')} ·{' '}
-                        {cfg.tts_label.replace('ElevenLabs ', '')} ·{' '}
-                        <span
-                          className={cn(
-                            'rounded px-1.5 py-0.5 font-mono text-[10px]',
-                            cfg.mode === 'avatar'
-                              ? 'bg-amber-500/15 text-amber-300'
-                              : 'bg-cyan-500/15 text-cyan-300'
-                          )}
-                        >
-                          {cfg.mode_label}
-                        </span>
+                        {cfg.tts_label.replace('ElevenLabs ', '')}
                       </span>
                     </div>
                   </th>
@@ -535,16 +429,13 @@ export default async function BenchmarksPage() {
                   <td className="px-3 py-2.5 text-right font-mono">
                     {cfg.latency_p50_ms.tts_ttfb_ms.toFixed(1)}
                   </td>
-                  <td className="px-3 py-2.5 text-right font-mono">
-                    {cfg.latency_p50_ms.avatar_sync_ms.toFixed(1)}
-                  </td>
                   <td className="text-primary px-3 py-2.5 text-right font-mono font-semibold">
                     {cfg.latency_p50_ms.e2e_ms.toFixed(1)}
                   </td>
                   <td
                     className={cn(
                       'px-3 py-2.5 text-right font-mono',
-                      cfg.latency_p95_ms.e2e_ms > 1000 && 'text-amber-300'
+                      cfg.latency_p95_ms.e2e_ms > 950 && 'text-amber-300'
                     )}
                   >
                     {cfg.latency_p95_ms.e2e_ms.toFixed(1)}

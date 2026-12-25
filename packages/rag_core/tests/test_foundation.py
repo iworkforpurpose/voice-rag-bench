@@ -63,12 +63,8 @@ def _clear_settings_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "GEMINI_MODEL",
         "EMBEDDING_MODEL",
         "RETRIEVAL_FILLER_DELAY_MS",
-        "TAVUS_API_KEY",
-        "TAVUS_REPLICA_ID",
-        "TAVUS_PERSONA_ID",
         "KNOWLEDGE_PACK_PATH",
         "MAX_SESSION_SECONDS",
-        "MAX_AVATAR_SECONDS",
         "AGENT_NAME",
     ]
     for key in keys_to_clear:
@@ -129,14 +125,14 @@ def test_settings_loads_valid_env_with_defaults(
     assert settings.ELEVEN_API_KEY == "eleven_test_key"
     assert settings.ELEVEN_VOICE_ID is None
     assert settings.ELEVEN_TTS_MODEL == "eleven_v4"
-    assert settings.TAVUS_API_KEY is None
-    assert settings.TAVUS_REPLICA_ID is None
-    assert settings.TAVUS_PERSONA_ID is None
     pack_path = settings.KNOWLEDGE_PACK_PATH
     assert pack_path == Path("data/packs/pacific_crest_uni")
     assert settings.MAX_SESSION_SECONDS == 180
-    assert settings.MAX_AVATAR_SECONDS == 90
     assert settings.AGENT_NAME == "voice-rag-agent"
+    assert not hasattr(settings, "TAVUS_API_KEY")
+    assert not hasattr(settings, "TAVUS_REPLICA_ID")
+    assert not hasattr(settings, "TAVUS_PERSONA_ID")
+    assert not hasattr(settings, "MAX_AVATAR_SECONDS")
 
 
 def test_settings_allows_optional_and_numeric_overrides(
@@ -145,28 +141,24 @@ def test_settings_allows_optional_and_numeric_overrides(
     _clear_settings_env(monkeypatch)
     for key, value in REQUIRED_ENV_VARS.items():
         monkeypatch.setenv(key, value)
-    monkeypatch.setenv("TAVUS_API_KEY", "  ")
-    monkeypatch.setenv("TAVUS_REPLICA_ID", "  rep_123  ")
-    monkeypatch.setenv("TAVUS_PERSONA_ID", "  per_456  ")
     monkeypatch.setenv("ELEVEN_VOICE_ID", "  voice_abc_123  ")
     monkeypatch.setenv("ELEVEN_TTS_MODEL", "eleven_flash_v2_5")
     monkeypatch.setenv("MAX_SESSION_SECONDS", "240")
-    monkeypatch.setenv("MAX_AVATAR_SECONDS", "60")
     monkeypatch.setenv("AGENT_NAME", "custom-voice-agent")
     monkeypatch.setenv("KNOWLEDGE_PACK_PATH", "data/packs/custom_pack")
 
     settings = Settings(_env_file=None)
 
-    assert settings.TAVUS_API_KEY is None
-    assert settings.TAVUS_REPLICA_ID == "rep_123"
-    assert settings.TAVUS_PERSONA_ID == "per_456"
     assert settings.ELEVEN_VOICE_ID == "voice_abc_123"
     assert settings.ELEVEN_TTS_MODEL == "eleven_flash_v2_5"
     assert settings.MAX_SESSION_SECONDS == 240
-    assert settings.MAX_AVATAR_SECONDS == 60
     assert settings.AGENT_NAME == "custom-voice-agent"
     pack_path = settings.KNOWLEDGE_PACK_PATH
     assert pack_path == Path("data/packs/custom_pack")
+
+    monkeypatch.setenv("ELEVEN_VOICE_ID", "   ")
+    blank_voice_settings = Settings(_env_file=None)
+    assert blank_voice_settings.ELEVEN_VOICE_ID is None
 
 
 @pytest.mark.parametrize("missing_key", list(REQUIRED_ENV_VARS))

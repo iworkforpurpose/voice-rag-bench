@@ -7,7 +7,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """Runtime configuration for voice and avatar RAG services."""
+    """Runtime configuration for voice RAG services."""
 
     model_config = SettingsConfigDict(
         env_file=(".env", ".env.local"),
@@ -22,16 +22,12 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: str
     ELEVEN_API_KEY: str
     ELEVEN_VOICE_ID: str | None = None
-    TAVUS_API_KEY: str | None = None
-    TAVUS_REPLICA_ID: str | None = None
-    TAVUS_PERSONA_ID: str | None = None
     KNOWLEDGE_PACK_PATH: Path = Path("data/packs/pacific_crest_uni")
     EMBEDDING_MODEL: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
     GEMINI_MODEL: str = "gemini-2.5-flash"
     ELEVEN_TTS_MODEL: str = "eleven_v4"
     RETRIEVAL_FILLER_DELAY_MS: int = Field(default=300, gt=0)
     MAX_SESSION_SECONDS: int = Field(default=180, gt=0)
-    MAX_AVATAR_SECONDS: int = Field(default=90, gt=0)
     AGENT_NAME: str = "voice-rag-agent"
 
     @field_validator(
@@ -54,9 +50,6 @@ class Settings(BaseSettings):
         return value.strip()
 
     @field_validator(
-        "TAVUS_API_KEY",
-        "TAVUS_REPLICA_ID",
-        "TAVUS_PERSONA_ID",
         "ELEVEN_VOICE_ID",
         mode="before",
     )

@@ -1,14 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { Check, Copy, Mic, ShieldAlert, Sparkles, Video, Volume2 } from 'lucide-react';
+import { Check, Copy, Mic, ShieldAlert, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { SAMPLE_PROMPTS, type SamplePrompt } from '@/lib/playground-types';
 import { cn } from '@/lib/shadcn/utils';
 
 interface WelcomeViewProps {
-  avatarEnabled: boolean;
-  onAvatarEnabledChange: (enabled: boolean) => void;
   selectedPrompt: SamplePrompt | null;
   onSelectPrompt: (prompt: SamplePrompt | null) => void;
   startError: string | null;
@@ -17,8 +15,6 @@ interface WelcomeViewProps {
 }
 
 export function WelcomeView({
-  avatarEnabled,
-  onAvatarEnabledChange,
   selectedPrompt,
   onSelectPrompt,
   startError,
@@ -65,103 +61,15 @@ export function WelcomeView({
         </div>
 
         <h1 className="mt-4 text-2xl font-semibold tracking-tight sm:text-3xl">
-          Live Voice &amp; Avatar RAG Playground
+          Live Voice RAG Playground
         </h1>
         <p className="text-muted-foreground mt-2 max-w-2xl text-sm leading-relaxed">
           Speak in English, Hindi, or Hinglish—or click a sample prompt below. Grounded source
-          citations (<code className="text-foreground font-mono text-xs">rag.citations</code>),
+          citations (<code className="text-foreground font-mono text-xs">rag.citations</code>) and
           per-hop turn latency &amp; cost (
-          <code className="text-foreground font-mono text-xs">rag.telemetry</code>), and avatar
-          status (<code className="text-foreground font-mono text-xs">rag.status</code>) stream live
-          over WebRTC DataChannels.
+          <code className="text-foreground font-mono text-xs">rag.telemetry</code>) stream live over
+          WebRTC DataChannels.
         </p>
-
-        {/* Pre-Call Mode Toggle */}
-        <div className="mt-6">
-          <p
-            id="modality-toggle-label"
-            className="text-muted-foreground mb-2.5 font-mono text-[11px] font-semibold tracking-wider uppercase"
-          >
-            Session Modality
-          </p>
-          <div
-            role="radiogroup"
-            aria-labelledby="modality-toggle-label"
-            className="grid gap-3 sm:grid-cols-2"
-          >
-            <button
-              type="button"
-              role="radio"
-              aria-checked={!avatarEnabled}
-              onClick={() => onAvatarEnabledChange(false)}
-              className={cn(
-                'focus-visible:ring-ring flex cursor-pointer items-start gap-3 rounded-xl border p-4 text-left transition-all focus-visible:ring-2 focus-visible:outline-none',
-                !avatarEnabled
-                  ? 'border-primary bg-primary/10 shadow-xs'
-                  : 'border-border bg-background/50 hover:border-border/90 hover:bg-muted/40'
-              )}
-            >
-              <span
-                className={cn(
-                  'mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg border',
-                  !avatarEnabled
-                    ? 'border-primary/40 bg-primary/15 text-primary'
-                    : 'border-border bg-muted text-muted-foreground'
-                )}
-              >
-                <Volume2 className="size-4" aria-hidden="true" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold">Voice-Only (Default)</span>
-                  <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] text-emerald-300">
-                    $0.088/min
-                  </span>
-                </span>
-                <span className="text-muted-foreground mt-1 block text-xs leading-relaxed">
-                  Lowest latency (~715 ms p50 / ~857 ms p95) using Deepgram Nova-3 + Gemini Flash +
-                  ElevenLabs Flash v2.5.
-                </span>
-              </span>
-            </button>
-
-            <button
-              type="button"
-              role="radio"
-              aria-checked={avatarEnabled}
-              onClick={() => onAvatarEnabledChange(true)}
-              className={cn(
-                'focus-visible:ring-ring flex cursor-pointer items-start gap-3 rounded-xl border p-4 text-left transition-all focus-visible:ring-2 focus-visible:outline-none',
-                avatarEnabled
-                  ? 'border-primary bg-primary/10 shadow-xs'
-                  : 'border-border bg-background/50 hover:border-border/90 hover:bg-muted/40'
-              )}
-            >
-              <span
-                className={cn(
-                  'mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg border',
-                  avatarEnabled
-                    ? 'border-primary/40 bg-primary/15 text-primary'
-                    : 'border-border bg-muted text-muted-foreground'
-                )}
-              >
-                <Video className="size-4" aria-hidden="true" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold">Tavus Avatar (90s Cap)</span>
-                  <span className="rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] text-amber-300">
-                    $0.438/min
-                  </span>
-                </span>
-                <span className="text-muted-foreground mt-1 block text-xs leading-relaxed">
-                  Opt-in Tavus CVI lip-sync (+96 ms p50). Automatically stops video at 90s or falls
-                  back seamlessly to Voice-Only.
-                </span>
-              </span>
-            </button>
-          </div>
-        </div>
 
         {/* Sample Bilingual Prompts */}
         <div className="mt-6">
@@ -247,11 +155,7 @@ export function WelcomeView({
             className="min-w-56 cursor-pointer rounded-full font-mono text-xs font-bold tracking-wider uppercase"
           >
             <Mic className="size-4" aria-hidden="true" />
-            {isStarting
-              ? 'Connecting...'
-              : avatarEnabled
-                ? 'Start Avatar Call (90s Cap)'
-                : 'Start Voice Call'}
+            {isStarting ? 'Connecting...' : 'Start Voice Call'}
           </Button>
         </div>
       </section>

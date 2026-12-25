@@ -33,7 +33,7 @@ def _load_bench_module() -> Any:
 bench = _load_bench_module()
 
 
-def test_run_benchmark_offline_generates_16_configs_and_exact_costs(
+def test_run_benchmark_offline_generates_8_configs_and_exact_costs(
     tmp_path: Path,
 ) -> None:
     out_file = tmp_path / "benchmarks.json"
@@ -49,18 +49,20 @@ def test_run_benchmark_offline_generates_16_configs_and_exact_costs(
     assert parsed["schema_version"] == "1.0"
     assert parsed["mode"] == "offline"
     assert len(parsed["queries"]) == 5
-    assert len(parsed["configurations"]) == 16
+    assert len(parsed["configurations"]) == 8
 
     for cfg in report["configurations"]:
         p50 = cfg["latency_p50_ms"]
         p95 = cfg["latency_p95_ms"]
+        assert "avatar_sync_ms" not in p50
+        assert "avatar_sync_ms" not in p95
+        assert "avatar" not in cfg["provider_stack"]
         for hop in (
             "eot_ms",
             "asr_ms",
             "rag_ms",
             "llm_ttft_ms",
             "tts_ttfb_ms",
-            "avatar_sync_ms",
             "e2e_ms",
         ):
             assert hop in p50
@@ -78,7 +80,6 @@ def test_run_benchmark_offline_generates_16_configs_and_exact_costs(
                     "rag_ms",
                     "llm_ttft_ms",
                     "tts_ttfb_ms",
-                    "avatar_sync_ms",
                 )
             ),
             3,
@@ -94,18 +95,18 @@ def test_run_benchmark_offline_generates_16_configs_and_exact_costs(
         )
         assert cfg["cost_per_minute_usd"] == expected_cost
         assert cfg["cost_breakdown_per_minute_usd"]["total"] == expected_cost
-        if cfg["mode"] == "voice_only":
-            assert cfg["cost_breakdown_per_minute_usd"]["avatar"] == 0.0
-            assert p50["avatar_sync_ms"] == 0.0
-        else:
-            assert cfg["cost_breakdown_per_minute_usd"]["avatar"] == pytest.approx(0.35)
-            assert p50["avatar_sync_ms"] > 0.0
+        assert set(cfg["cost_breakdown_per_minute_usd"]) == {
+            "stt",
+            "llm",
+            "tts",
+            "runtime",
+            "total",
+        }
 
     assert set(report["comparisons"]) == {
         "by_orchestration",
         "by_asr",
         "by_tts",
-        "by_mode",
     }
 
 
