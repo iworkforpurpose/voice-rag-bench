@@ -30,7 +30,11 @@ from rag_core.telemetry import (
     estimate_cost_per_minute_usd,
     estimate_turn_cost_usd,
 )
-from rag_core.voice_formatter import format_for_voice
+from rag_core.voice_formatter import (
+    format_for_voice,
+    sanitize_voice_stream,
+    sanitize_voice_text,
+)
 
 __all__ = [
     "DEFAULT_EMBEDDING_MODEL",
@@ -56,5 +60,7 @@ __all__ = [
     "format_for_voice",
     "load_and_chunk_pack",
     "parse_markdown_document",
+    "sanitize_voice_stream",
+    "sanitize_voice_text",
     "tokenize",
 ]

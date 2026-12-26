@@ -13,7 +13,7 @@ from fastembed import TextEmbedding
 from numpy.typing import NDArray
 from rank_bm25 import BM25Okapi
 
-from rag_core.chunker import strip_chunk_header
+from rag_core.chunker import format_chunk_header, strip_chunk_header
 from rag_core.config import Settings
 from rag_core.models import Chunk, Citation, RetrievalResult
 
@@ -91,7 +91,99 @@ _HINDI_STOPWORDS = frozenset(
         "हैं",
     )
 )
-_STOPWORDS = _ENGLISH_STOPWORDS | _HINDI_STOPWORDS
+_HINGLISH_STOPWORDS = frozenset(
+    {
+        "aur",
+        "bataiye",
+        "batao",
+        "batayein",
+        "bhi",
+        "chahie",
+        "chahiye",
+        "dekh",
+        "haan",
+        "hai",
+        "hain",
+        "hoga",
+        "hogi",
+        "honge",
+        "hota",
+        "hote",
+        "hoti",
+        "iska",
+        "iske",
+        "iski",
+        "isme",
+        "jaata",
+        "jaati",
+        "kab",
+        "kahan",
+        "kaisa",
+        "kaise",
+        "kaisi",
+        "kar",
+        "karke",
+        "karna",
+        "karne",
+        "karo",
+        "karta",
+        "karti",
+        "kaun",
+        "ke",
+        "ki",
+        "kis",
+        "kitna",
+        "kitne",
+        "kitni",
+        "ko",
+        "kya",
+        "kyu",
+        "kyun",
+        "kyunki",
+        "lagega",
+        "lagta",
+        "lagte",
+        "lagti",
+        "liye",
+        "mein",
+        "milega",
+        "milegi",
+        "milenge",
+        "milta",
+        "milti",
+        "mujhe",
+        "nahi",
+        "nahin",
+        "paane",
+        "padega",
+        "padta",
+        "pe",
+        "saal",
+        "sakta",
+        "sakte",
+        "sakti",
+        "se",
+        "sirf",
+        "toh",
+        "uska",
+        "uske",
+        "uski",
+        "wala",
+        "wale",
+        "wali",
+        "woh",
+        "yeh",
+    }
+)
+_STOPWORDS = _ENGLISH_STOPWORDS | _HINDI_STOPWORDS | _HINGLISH_STOPWORDS
+_TABLE_SEP_LINE_RE = re.compile(
+    r"^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$", re.MULTILINE
+)
+_EMBED_MARKUP_RE = re.compile(r"(\*\*|__|~~|`)")
+_MULTI_WHITESPACE_RE = re.compile(r"[ \t]+")
+_EMBED_WINDOW_MAX_CHARS = 500
+_EMBED_WINDOW_WORDS = 90
+_EMBED_WINDOW_STEP = 60
 _HISTORICAL_PHRASES = (
     "archived",
     "archive",
@@ -220,8 +312,51 @@ def tokenize(text: str) -> list[str]:
         token = raw.casefold()
         if token in _STOPWORDS:
             continue
+        if (
+            not raw.isupper()
+            and len(token) > 4
+            and token.isascii()
+            and token.isalpha()
+            and token.endswith("s")
+            and not token.endswith(("ss", "us", "is", "as", "os"))
+        ):
+            token = token[:-1]
         tokens.append(token)
     return tokens
+
+
+def _clean_for_embedding(text: str) -> str:
+    """Strip Markdown table borders and emphasis syntax for dense passage embeddings."""
+    cleaned = _TABLE_SEP_LINE_RE.sub(" ", text)
+    cleaned = _EMBED_MARKUP_RE.sub("", cleaned)
+    cleaned = cleaned.replace("|", " ")
+    cleaned = _MULTI_WHITESPACE_RE.sub(" ", cleaned)
+    return cleaned.strip()
+
+
+def _build_embedding_windows(chunk: Chunk) -> list[str]:
+    """Split long chunks into overlapping embedding windows to avoid 128-token truncation."""
+    cleaned = _clean_for_embedding(chunk.text)
+    if len(cleaned) <= _EMBED_WINDOW_MAX_CHARS:
+        return [cleaned]
+
+    header = _clean_for_embedding(
+        format_chunk_header(
+            chunk.meta.title, chunk.section_heading, chunk.meta.effective_year
+        )
+    )
+    body = _clean_for_embedding(strip_chunk_header(chunk.text))
+    words = body.split()
+    if len(words) <= _EMBED_WINDOW_WORDS:
+        return [cleaned]
+
+    windows: list[str] = []
+    for start in range(0, len(words), _EMBED_WINDOW_STEP):
+        segment = " ".join(words[start : start + _EMBED_WINDOW_WORDS])
+        windows.append(f"{header}\n{segment}")
+        if start + _EMBED_WINDOW_WORDS >= len(words):
+            break
+    return windows
 
 
 def _make_snippet(chunk_text: str, max_chars: int = 240) -> str:
@@ -244,11 +379,17 @@ class HybridRetriever:
         min_dense_score: float = 0.25,
         min_rrf_score: float = 0.015,
         min_bm25_score: float = 1.5,
+        max_chunks_per_doc: int = 2,
+        doc_repeat_decay: float = 0.90,
     ) -> None:
         if not chunks:
             raise ValueError("HybridRetriever requires at least one chunk")
         if rrf_k <= 0:
             raise ValueError("rrf_k must be positive")
+        if max_chunks_per_doc <= 0:
+            raise ValueError("max_chunks_per_doc must be positive")
+        if not (0.0 < doc_repeat_decay <= 1.0):
+            raise ValueError("doc_repeat_decay must be in (0, 1]")
 
         self._chunks = list(chunks)
         self._embedder = embedder
@@ -256,13 +397,23 @@ class HybridRetriever:
         self.min_dense_score = min_dense_score
         self.min_rrf_score = min_rrf_score
         self.min_bm25_score = min_bm25_score
+        self.max_chunks_per_doc = max_chunks_per_doc
+        self.doc_repeat_decay = doc_repeat_decay
 
-        raw_matrix = embedder.embed_passages([chunk.text for chunk in self._chunks])
+        window_texts: list[str] = []
+        window_to_chunk: list[int] = []
+        for chunk_idx, chunk in enumerate(self._chunks):
+            for window in _build_embedding_windows(chunk):
+                window_texts.append(window)
+                window_to_chunk.append(chunk_idx)
+
+        raw_matrix = embedder.embed_passages(window_texts)
         self._dense_matrix = _l2_normalize_2d(np.asarray(raw_matrix, dtype=np.float32))
         if self._dense_matrix.ndim != 2 or self._dense_matrix.shape[0] != len(
-            self._chunks
+            window_texts
         ):
             raise ValueError("Embedder returned invalid passage embedding matrix shape")
+        self._window_to_chunk = np.asarray(window_to_chunk, dtype=np.intp)
 
         tokenized_all = [tokenize(chunk.text) for chunk in self._chunks]
         self._all_bm25 = BM25Okapi(tokenized_all)
@@ -272,11 +423,24 @@ class HybridRetriever:
             for idx, chunk in enumerate(self._chunks)
             if chunk.meta.status == "active"
         ]
+        active_chunk_map = {
+            chunk_idx: local_idx
+            for local_idx, chunk_idx in enumerate(self._active_indices)
+        }
+        active_window_indices: list[int] = []
+        active_window_to_local: list[int] = []
+        for win_idx, chunk_idx in enumerate(window_to_chunk):
+            local_idx = active_chunk_map.get(chunk_idx)
+            if local_idx is not None:
+                active_window_indices.append(win_idx)
+                active_window_to_local.append(local_idx)
+
         self._active_dense_matrix = (
-            self._dense_matrix[self._active_indices]
-            if self._active_indices
+            self._dense_matrix[active_window_indices]
+            if active_window_indices
             else np.empty((0, self._dense_matrix.shape[1]), dtype=np.float32)
         )
+        self._active_window_to_local = np.asarray(active_window_to_local, dtype=np.intp)
         self._active_bm25 = (
             BM25Okapi([tokenized_all[idx] for idx in self._active_indices])
             if self._active_indices
@@ -331,10 +495,12 @@ class HybridRetriever:
         if effective_archived:
             candidate_indices = list(range(len(self._chunks)))
             dense_matrix = self._dense_matrix
+            window_to_candidate = self._window_to_chunk
             bm25_index: BM25Okapi | None = self._all_bm25
         else:
             candidate_indices = self._active_indices
             dense_matrix = self._active_dense_matrix
+            window_to_candidate = self._active_window_to_local
             bm25_index = self._active_bm25
 
         if not candidate_indices or bm25_index is None:
@@ -351,7 +517,10 @@ class HybridRetriever:
         query_vec = _l2_normalize_1d(
             np.asarray(self._embedder.embed_query(query), dtype=np.float32)
         )
-        dense_scores = dense_matrix @ query_vec
+        window_scores = dense_matrix @ query_vec
+        dense_scores = np.full(len(candidate_indices), -1.0, dtype=np.float32)
+        if window_scores.size > 0:
+            np.maximum.at(dense_scores, window_to_candidate, window_scores)
 
         query_tokens = tokenize(query)
         bm25_scores = (
@@ -379,16 +548,46 @@ class HybridRetriever:
             for rank, local_idx in enumerate(bm25_order, start=1):
                 rrf_scores[local_idx] += 1.0 / (self.rrf_k + rank)
 
-        ranked_local = sorted(
+        base_ranked = sorted(
             range(num_candidates),
             key=lambda i: (
                 -float(rrf_scores[i]),
                 -float(dense_scores[i]),
                 -float(bm25_scores[i]),
             ),
-        )[:top_k]
+        )
 
-        top_local = ranked_local[0]
+        # Apply per-document cap and repeat decay so verbose documents do not
+        # crowd out cross-document join targets, backfilling only if needed.
+        doc_counts: dict[str, int] = {}
+        diversified: list[tuple[float, float, float, int]] = []
+        for local_idx in base_ranked:
+            doc_id = self._chunks[candidate_indices[local_idx]].doc_id
+            occ = doc_counts.get(doc_id, 0)
+            doc_counts[doc_id] = occ + 1
+            if occ >= self.max_chunks_per_doc:
+                continue
+            decayed_rrf = float(rrf_scores[local_idx]) * (self.doc_repeat_decay**occ)
+            diversified.append(
+                (
+                    decayed_rrf,
+                    float(dense_scores[local_idx]),
+                    float(bm25_scores[local_idx]),
+                    local_idx,
+                )
+            )
+        diversified.sort(key=lambda item: (-item[0], -item[1], -item[2]))
+        ranked_local = [item[3] for item in diversified[:top_k]]
+        if len(ranked_local) < top_k:
+            selected_set = set(ranked_local)
+            for local_idx in base_ranked:
+                if local_idx not in selected_set:
+                    ranked_local.append(local_idx)
+                    selected_set.add(local_idx)
+                    if len(ranked_local) == top_k:
+                        break
+
+        top_local = base_ranked[0]
         top_rrf = float(rrf_scores[top_local])
         top_dense = float(dense_scores[top_local])
         max_bm25 = float(np.max(bm25_scores))

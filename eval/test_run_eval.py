@@ -9,7 +9,7 @@ import re
 import sys
 from collections import Counter
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 import numpy as np
 import pytest
@@ -391,3 +391,330 @@ def test_run_eval_full_mode_requires_key_and_scores_with_mocked_gemini(
     assert full_metrics["language_script_compliance"] == pytest.approx(1.0)
     assert full_metrics["spoken_conciseness"] == pytest.approx(1.0)
     assert full_metrics["full_refusal_rate"] == pytest.approx(1.0)
+
+
+def test_run_eval_reads_gemini_model_from_env_and_retries_transient_http(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    import io
+    import urllib.error
+
+    mod = _load_eval_module()
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-env-override")
+    monkeypatch.setenv("GEMINI_JUDGE_MODEL", "gemini-judge-override")
+    monkeypatch.setattr(mod, "_load_dotenv_if_present", lambda: None)
+    sleep_calls: list[float] = []
+    monkeypatch.setattr(mod.time, "sleep", sleep_calls.append)
+
+    attempts = 0
+    requested_urls: list[str] = []
+
+    class FakeResp:
+        def __init__(self, body: dict[str, Any]) -> None:
+            self._raw = json.dumps(body).encode("utf-8")
+
+        def read(self) -> bytes:
+            return self._raw
+
+        def __enter__(self) -> Self:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+    def fake_urlopen(req: Any, timeout: float = 30.0) -> FakeResp:
+        nonlocal attempts
+        attempts += 1
+        requested_urls.append(req.full_url)
+        if attempts == 1:
+            raise urllib.error.HTTPError(
+                req.full_url,
+                429,
+                "Rate Limited",
+                hdrs={"Retry-After": "0.1"},  # type: ignore[arg-type]
+                fp=io.BytesIO(b"{}"),
+            )
+        if attempts == 2:
+            raise urllib.error.HTTPError(
+                req.full_url,
+                503,
+                "Service Unavailable",
+                hdrs={},  # type: ignore[arg-type]
+                fp=io.BytesIO(b"{}"),
+            )
+        payload = json.loads(req.data.decode("utf-8"))
+        is_judge = (
+            payload.get("generationConfig", {}).get("responseMimeType")
+            == "application/json"
+        )
+        if is_judge:
+            text = '```json\n{"faithfulness": 1.0, "answer_correctness": 1.0, "language_script_match": true, "refused": false, "rationale": "ok"}\n```'
+        else:
+            text = "The 2027 annual tuition fee is forty-six thousand five hundred dollars."
+        return FakeResp({"candidates": [{"content": {"parts": [{"text": text}]}}]})
+
+    monkeypatch.setattr(mod.urllib.request, "urlopen", fake_urlopen)
+
+    mini_dataset = tmp_path / "mini_env.jsonl"
+    mini_dataset.write_text(
+        json.dumps(
+            {
+                "id": "q001",
+                "language": "en",
+                "category": "tuition",
+                "query": "What is the 2027 annual tuition fee for MSc Data Science?",
+                "expected_doc_ids": ["pcu-06-tuition-fees-2027"],
+                "expected_facts": ["A$46,500"],
+                "should_refuse": False,
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    report = mod.run_eval(
+        mode="full",
+        dataset_path=mini_dataset,
+        pack_path=PACK_PATH,
+        output_path=tmp_path / "env_eval.json",
+        embedder=_TestHashEmbedder(),
+        min_recall=0.0,
+        min_refusal=0.0,
+        max_concurrency=1,
+    )
+
+    assert report["llm_model"] == "gemini-env-override"
+    assert report["judge_model"] == "gemini-judge-override"
+    gen_urls = [u for i, u in enumerate(requested_urls) if i == 2]
+    judge_urls = [u for i, u in enumerate(requested_urls) if i == 3]
+    assert all("gemini-env-override:generateContent" in url for url in gen_urls)
+    assert all("gemini-judge-override:generateContent" in url for url in judge_urls)
+    assert attempts == 4  # 2 transient failures + 1 generate + 1 judge
+    assert len(sleep_calls) == 2
+    assert sleep_calls[0] == pytest.approx(0.1)
+    assert sleep_calls[1] > 0.0
+    assert report["overall"]["full_metrics"]["faithfulness"] == pytest.approx(1.0)
+
+
+def test_call_gemini_generate_honors_json_retry_info_delay(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import io
+    import urllib.error
+
+    mod = _load_eval_module()
+    sleep_calls: list[float] = []
+    monkeypatch.setattr(mod.time, "sleep", sleep_calls.append)
+
+    calls = 0
+
+    class FakeResp:
+        def read(self) -> bytes:
+            return json.dumps(
+                {"candidates": [{"content": {"parts": [{"text": "ok"}]}}]}
+            ).encode("utf-8")
+
+        def __enter__(self) -> Self:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+    def fake_urlopen(req: Any, timeout: float = 30.0) -> FakeResp:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            retry_body = json.dumps(
+                {
+                    "error": {
+                        "code": 429,
+                        "status": "RESOURCE_EXHAUSTED",
+                        "details": [
+                            {
+                                "@type": "type.googleapis.com/google.rpc.RetryInfo",
+                                "retryDelay": "12.5s",
+                            }
+                        ],
+                    }
+                }
+            ).encode("utf-8")
+            raise urllib.error.HTTPError(
+                req.full_url,
+                429,
+                "Too Many Requests",
+                hdrs={},  # type: ignore[arg-type]
+                fp=io.BytesIO(retry_body),
+            )
+        return FakeResp()
+
+    monkeypatch.setattr(mod.urllib.request, "urlopen", fake_urlopen)
+
+    out = mod._call_gemini_generate({"contents": []}, api_key="k", model="m")
+    assert out == "ok"
+    assert len(sleep_calls) == 1
+    assert sleep_calls[0] >= 12.5
+
+
+def test_run_eval_serializes_retrieval_and_tracks_gen_and_judge_models(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    import threading
+    import time
+
+    mod = _load_eval_module()
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    monkeypatch.delenv("GEMINI_JUDGE_MODEL", raising=False)
+    monkeypatch.setattr(mod, "_load_dotenv_if_present", lambda: None)
+
+    active_retrievals = 0
+    max_concurrent_retrievals = 0
+    count_lock = threading.Lock()
+    orig_retrieve = mod.HybridRetriever.retrieve
+
+    def spy_retrieve(self: Any, *args: Any, **kwargs: Any) -> Any:
+        nonlocal active_retrievals, max_concurrent_retrievals
+        with count_lock:
+            active_retrievals += 1
+            max_concurrent_retrievals = max(
+                max_concurrent_retrievals, active_retrievals
+            )
+        try:
+            time.sleep(0.01)
+            return orig_retrieve(self, *args, **kwargs)
+        finally:
+            with count_lock:
+                active_retrievals -= 1
+
+    monkeypatch.setattr(mod.HybridRetriever, "retrieve", spy_retrieve)
+
+    seen_gen_models: list[str] = []
+    seen_judge_models: list[str] = []
+
+    def fake_generate(
+        *,
+        query: str,
+        language: str,
+        grounded_context: str,
+        api_key: str,
+        model: str,
+    ) -> str:
+        seen_gen_models.append(model)
+        return "The 2027 annual tuition fee is A$46,500."
+
+    def fake_judge(
+        *,
+        item: Any,
+        grounded_context: str,
+        spoken_answer: str,
+        api_key: str,
+        model: str,
+    ) -> dict[str, Any]:
+        seen_judge_models.append(model)
+        return {
+            "faithfulness": 1.0,
+            "answer_correctness": 1.0,
+            "language_script_match": True,
+            "refused": item.should_refuse,
+            "rationale": "ok",
+        }
+
+    monkeypatch.setattr(mod, "_generate_grounded_answer", fake_generate)
+    monkeypatch.setattr(mod, "_judge_answer", fake_judge)
+
+    dataset = tmp_path / "mini_concurrent.jsonl"
+    dataset.write_text(
+        "\n".join(
+            json.dumps(
+                {
+                    "id": f"q{idx:03d}",
+                    "language": "en",
+                    "category": "tuition",
+                    "query": f"What is MSc Data Science fee #{idx}?",
+                    "expected_doc_ids": ["pcu-06-tuition-fees-2027"],
+                    "expected_facts": ["A$46,500"],
+                    "should_refuse": False,
+                }
+            )
+            for idx in range(1, 5)
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    report = mod.run_eval(
+        mode="full",
+        dataset_path=dataset,
+        pack_path=PACK_PATH,
+        output_path=tmp_path / "out.json",
+        embedder=_TestHashEmbedder(),
+        min_recall=0.0,
+        min_refusal=0.0,
+        max_concurrency=4,
+        gen_model="gemini-3.5-flash-lite",
+        judge_model="gemini-3-flash-preview",
+    )
+
+    assert max_concurrent_retrievals == 1
+    assert seen_gen_models == ["gemini-3.5-flash-lite"] * 4
+    assert seen_judge_models == ["gemini-3-flash-preview"] * 4
+    assert report["llm_model"] == "gemini-3.5-flash-lite"
+    assert report["judge_model"] == "gemini-3-flash-preview"
+
+
+def test_call_gemini_generate_fails_fast_on_daily_rpd_quota(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import io
+    import urllib.error
+
+    mod = _load_eval_module()
+    sleep_calls: list[float] = []
+    monkeypatch.setattr(mod.time, "sleep", sleep_calls.append)
+
+    def fake_urlopen(req: Any, timeout: float = 30.0) -> Any:
+        rpd_body = json.dumps(
+            {
+                "error": {
+                    "code": 429,
+                    "status": "RESOURCE_EXHAUSTED",
+                    "details": [
+                        {
+                            "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+                            "violations": [
+                                {
+                                    "quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier"
+                                }
+                            ],
+                        },
+                        {
+                            "@type": "type.googleapis.com/google.rpc.RetryInfo",
+                            "retryDelay": "76232s",
+                        },
+                    ],
+                }
+            }
+        ).encode("utf-8")
+        raise urllib.error.HTTPError(
+            req.full_url,
+            429,
+            "Too Many Requests",
+            hdrs={},  # type: ignore[arg-type]
+            fp=io.BytesIO(rpd_body),
+        )
+
+    monkeypatch.setattr(mod.urllib.request, "urlopen", fake_urlopen)
+
+    with pytest.raises(urllib.error.HTTPError) as exc_info:
+        mod._call_gemini_generate(
+            {"contents": []},
+            api_key="secret-api-key-value",
+            model="gemini-3-flash-preview",
+        )
+
+    assert exc_info.value.code == 429
+    assert sleep_calls == []
+    assert "secret-api-key-value" not in str(exc_info.value)

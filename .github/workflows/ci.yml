@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   rag-core:
     runs-on: ubuntu-latest
@@ -15,23 +18,160 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@v5
-        with:
-          enable-cache: true
+        uses: actions/checkout@v6
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: "packages/rag_core/uv.lock"
+
       - name: Install dependencies
-        run: uv sync
+        run: uv sync --locked
+
+      - name: Check formatting
+        run: uv run ruff format --check .
+
+      - name: Run ruff linter
+        run: uv run ruff check .
+
+      - name: Run mypy type checker
+        run: uv run mypy src
+
+      - name: Run pytest
+        run: uv run pytest -v
+
+  agent:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: agent
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: "agent/uv.lock"
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Check formatting
+        run: uv run ruff format --check .
 
       - name: Run ruff linter
         run: uv run ruff check .
 
       - name: Run pytest
-        run: uv run pytest
+        run: uv run pytest -v
+
+  pipecat-parity:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/pipecat_parity
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: "services/pipecat_parity/uv.lock"
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Run ruff linter
+        run: uv run ruff check .
+
+      - name: Run pytest
+        run: uv run pytest -v
+
+      - name: Run headless dry-run parity check
+        run: uv run python runner.py --dry-run
+
+  eval:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: "packages/rag_core/uv.lock"
+
+      - name: Install rag_core dependencies
+        run: uv sync --project packages/rag_core --locked
+
+      - name: Check eval formatting
+        run: uv run --project packages/rag_core ruff format --check eval/
+
+      - name: Run ruff linter on eval
+        run: uv run --project packages/rag_core ruff check eval/
+
+      - name: Run eval pytest suite
+        run: uv run --project packages/rag_core pytest eval/ -v
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "24.x"
+          cache: "pnpm"
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run linter
+        run: pnpm lint
+
+      - name: Run unit tests
+        run: pnpm test
+
+      - name: Build Next.js app
+        run: pnpm build

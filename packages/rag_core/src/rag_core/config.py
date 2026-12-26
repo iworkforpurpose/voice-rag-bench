@@ -1,6 +1,7 @@
 """Typed configuration validated via pydantic-settings."""
 
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -24,8 +25,9 @@ class Settings(BaseSettings):
     ELEVEN_VOICE_ID: str | None = None
     KNOWLEDGE_PACK_PATH: Path = Path("data/packs/pacific_crest_uni")
     EMBEDDING_MODEL: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
-    GEMINI_MODEL: str = "gemini-2.5-flash"
-    ELEVEN_TTS_MODEL: str = "eleven_v4"
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
+    ELEVEN_TTS_MODEL: str = "eleven_v4_turbo"
+    RAG_MODE: Literal["pre_turn", "tool_call"] = "pre_turn"
     RETRIEVAL_FILLER_DELAY_MS: int = Field(default=300, gt=0)
     MAX_SESSION_SECONDS: int = Field(default=180, gt=0)
     AGENT_NAME: str = "voice-rag-agent"
@@ -61,6 +63,13 @@ class Settings(BaseSettings):
             raise ValueError("Optional configuration value must be a string or None.")
         stripped = value.strip()
         return stripped or None
+
+    @field_validator("RAG_MODE", mode="before")
+    @classmethod
+    def _normalize_rag_mode(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip().lower()
+        return value
 
     @field_validator("KNOWLEDGE_PACK_PATH", mode="before")
     @classmethod

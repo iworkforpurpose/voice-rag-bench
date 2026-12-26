@@ -282,11 +282,15 @@ async def run_pipecat_parity(
         FastEmbedder() if (not dry_run or use_fast_embedder) else _LocalHashEmbedder()
     )
     retriever = HybridRetriever(load_and_chunk_pack(pack), embedder=embedder)
-    tts_key = (
-        "elevenlabs-v4"
-        if tts_model.startswith(("eleven_v4", "eleven_v3"))
-        else "elevenlabs-flash-v2.5"
-    )
+    normalized_tts = tts_model.strip().lower()
+    if normalized_tts.startswith("eleven_v4_turbo"):
+        tts_key = "elevenlabs-v4-turbo"
+    elif normalized_tts.startswith("eleven_turbo_v2_5"):
+        tts_key = "elevenlabs-turbo-v2.5"
+    elif normalized_tts.startswith(("eleven_v4", "eleven_v3")):
+        tts_key = "elevenlabs-v4"
+    else:
+        tts_key = "elevenlabs-flash-v2.5"
     provider_stack = {
         "stt": stt_key,
         "llm": "gemini-flash",

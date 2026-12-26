@@ -1,470 +1,2833 @@
 {
-  "schema_version": "1.0",
-  "generated_at": "2026-12-25T10:48:30.193508+00:00",
-  "mode": "offline",
-  "rag_embedder": "deterministic_hash",
+  "schema_version": "2.0",
+  "generated_at": "2026-12-26T12:37:47.265444+00:00",
+  "mode": "measured",
+  "rag_embedder": "fastembed",
   "knowledge_pack": "data/packs/pacific_crest_uni",
-  "assumptions": {
-    "turns_per_minute": 3.0,
-    "avg_input_tokens_per_turn": 1200,
-    "avg_output_tokens_per_turn": 120,
-    "avg_tts_chars_per_turn": 320,
+  "measurement_boundary": {
+    "live_api_measurements_included": true,
     "pricing_source": "rag_core.telemetry.DEFAULT_PRICING",
-    "cloud_hops_source": "deterministic_reference_profile",
-    "rag_hops_source": "measured_local_hybrid_rag"
+    "unit_economics_basis": "published_vendor_pricing_math_only",
+    "orchestrator_latency_delta_measured": false,
+    "synthetic_fallbacks_used": false
   },
-  "queries": [
-    {
-      "id": "q1_en_tuition",
-      "language": "en",
-      "category": "tuition_table",
-      "query": "What are the 2027 annual tuition fees for MSc Data Science and AI?",
-      "rag_ms": 0.201,
-      "low_confidence": false,
-      "include_archived": false,
-      "top_doc_id": "pcu-02-msc-data-science-ai"
+  "measured_latency": {
+    "ablation_a_pre_turn_vs_tool_call": {
+      "model": "gemini-3.5-flash-lite",
+      "sample_count": 15,
+      "language_breakdown": {
+        "en": 6,
+        "hi": 5,
+        "hinglish": 4
+      },
+      "warmup_excluded": true,
+      "alternating_order": true,
+      "pre_turn": {
+        "success_count": 9,
+        "error_count": 6,
+        "rag_ms": {
+          "p50": 22.664,
+          "p95": 26.279,
+          "mean": 22.143
+        },
+        "llm_ttft_ms": {
+          "p50": 1011.606,
+          "p95": 4031.942,
+          "mean": 1619.294
+        },
+        "llm_total_ms": {
+          "p50": 1240.023,
+          "p95": 4229.327,
+          "mean": 1849.287
+        },
+        "combined_ttft_ms": {
+          "p50": 1035.276,
+          "p95": 4055.138,
+          "mean": 1641.437
+        }
+      },
+      "tool_call": {
+        "success_count": 6,
+        "error_count": 9,
+        "tool_invocations_count": 6,
+        "tool_invocation_rate": 1.0,
+        "tool_decision_ms": {
+          "p50": 745.669,
+          "p95": 835.066,
+          "mean": 761.962
+        },
+        "rag_ms": {
+          "p50": 19.512,
+          "p95": 22.016,
+          "mean": 19.508
+        },
+        "answer_ttft_ms": {
+          "p50": 860.179,
+          "p95": 983.772,
+          "mean": 860.577
+        },
+        "answer_total_ms": {
+          "p50": 1043.697,
+          "p95": 1300.059,
+          "mean": 1092.396
+        },
+        "combined_ttft_ms": {
+          "p50": 1622.496,
+          "p95": 1835.775,
+          "mean": 1642.046
+        }
+      },
+      "savings_tool_call_minus_pre_turn": {
+        "p50_ms": 587.22,
+        "p50_pct": 36.19,
+        "p95_ms": -2219.363,
+        "p95_pct": -120.9,
+        "mean_ms": 0.609,
+        "mean_pct": 0.04
+      },
+      "paired_comparison": {
+        "paired_count": 6,
+        "pre_turn_combined_ttft_ms": {
+          "p50": 943.807,
+          "p95": 1329.533,
+          "mean": 993.451
+        },
+        "tool_call_combined_ttft_ms": {
+          "p50": 1622.496,
+          "p95": 1835.775,
+          "mean": 1642.046
+        },
+        "savings_tool_call_minus_pre_turn": {
+          "p50_ms": 678.689,
+          "p50_pct": 41.83,
+          "p95_ms": 506.242,
+          "p95_pct": 27.58,
+          "mean_ms": 648.595,
+          "mean_pct": 39.5
+        }
+      },
+      "per_query": [
+        {
+          "id": "q001",
+          "language": "en",
+          "category": "tuition",
+          "pre_turn": {
+            "status": "ok",
+            "error": null,
+            "rag_ms": 17.696,
+            "llm_ttft_ms": 930.399,
+            "llm_total_ms": 1170.128,
+            "combined_ttft_ms": 948.095,
+            "answer_preview": "For the Master of Science in Data Science and AI, the 2027 tuition fees are A$46,500 per year. The total tuition for the 2-year full-time pr"
+          },
+          "tool_call": {
+            "status": "ok",
+            "error": null,
+            "invoked_tool": true,
+            "tool_decision_ms": 727.472,
+            "rag_ms": 19.989,
+            "answer_ttft_ms": 922.726,
+            "answer_total_ms": 1088.839,
+            "combined_ttft_ms": 1670.187,
+            "tool_query": "MSc in Data Science and AI tuition fees 2027 annual total AUD",
+            "answer_preview": "For the MSc in Data Science and AI, the 2027 annual tuition fee is A$46,500. The total program tuition for the two-year course is A$93,000. "
+          },
+          "savings_ms": 722.092
+        },
+        {
+          "id": "q012",
+          "language": "en",
+          "category": "admissions",
+          "pre_turn": {
+            "status": "ok",
+            "error": null,
+            "rag_ms": 19.029,
+            "llm_ttft_ms": 1046.648,
+            "llm_total_ms": 1131.279,
+            "combined_ttft_ms": 1065.677,
+            "answer_preview": "Pacific Crest University's CRICOS provider code is 03948K and our TEQSA provider ID is PRV14082. Our Melbourne CBD campus is located at 420 "
+          },
+          "tool_call": {
+            "status": "ok",
+            "error": null,
+            "invoked_tool": true,
+            "tool_decision_ms": 756.423,
+            "rag_ms": 20.751,
+            "answer_ttft_ms": 797.632,
+            "answer_total_ms": 966.141,
+            "combined_ttft_ms": 1574.806,
+            "tool_query": "CRICOS provider code TEQSA ID street addresses Melbourne Geelong Pacific Crest University",
+            "answer_preview": "Our CRICOS provider code is 03948K, and our TEQSA provider ID is PRV14082. Our Melbourne CBD campus is located at 420 Collins Street, Melbou"
+          },
+          "savings_ms": 509.129
+        },
+        {
+          "id": "q025",
+          "language": "en",
+          "category": "scholarships",
+          "pre_turn": {
+            "status": "ok",
+            "error": null,
+            "rag_ms": 21.546,
+            "llm_ttft_ms": 917.942,
+            "llm_total_ms": 1201.128,
+            "combined_ttft_ms": 939.488,
+            "answer_preview": "The Pacific Crest Merit Excellence Scholarship requires an 85.0 percent WAM and above for a 30 percent tuition discount. The Merit Distincti"
+          },
+          "tool_call": {
+            "status": "ok",
+            "error": null,
+            "invoked_tool": true,
+            "tool_decision_ms": 734.225,
+            "rag_ms": 18.595,
+            "answer_ttft_ms": 715.831,
+            "answer_total_ms": 959.931,
+            "combined_ttft_ms": 1468.651,
+            "tool_query": "2027 Merit Scholarships Australian WAM thresholds discount percentages",
+            "answer_preview": "The Pacific Crest Merit Access Bursary requires a WAM of 68.0% to 74.9% for a 10% discount. The Merit Distinction Scholarship requires 75.0%"
+          },
+          "savings_ms": 529.163
+        },
+        {
+          "id": "q036",
+          "language": "en",
+          "category": "visa",
+          "pre_turn": {
+            "status": "ok",
+            "error": null,
+            "rag_ms": 20.418,
+            "llm_ttft_ms": 630.025,
+            "llm_total_ms": 854.091,
+            "combined_ttft_ms": 650.443,
+            "answer_preview": "The Post-Higher Education Work stream typically provides a two-year base stay duration for eligible Bachelor's and Master's degrees. To qual"
+          },
+          "tool_call": {
+            "status": "ok",
+            "error": null,
+            "invoked_tool": true,
+            "tool_decision_ms": 734.916,
+            "rag_ms": 22.437,
+            "answer_ttft_ms": 766.703,
+            "answer_total_ms": 998.555,
+            "combined_ttft_ms": 1524.056,
+            "tool_query": "Subclass 485 Post Higher Education Work base duration CRICOS Australian Study Requirement",
+            "answer_preview": "The Post-Higher Education Work stream typically offers a base stay duration of two years for eligible bachelor and master degrees. The CRICO"
+          },
+          "savings_ms": 873.613
+        },
+        {
+          "id": "q040",
+          "language": "en",
+          "category": "cross_doc",
+          "pre_turn": {
+            "status": "ok",
+            "error": null,
+            "rag_ms": 28.018,
+            "llm_ttft_ms": 911.5,
+            "llm_total_ms": 1240.023,
+            "combined_ttft_ms": 939.518,
+            "answer_preview": "Yes, a Tier-2 Mumbai University applicant with a 7.4 CGPA converts to a WAM between 67% and 74%, which meets the 65% WAM entry requirement f"
+          },
+          "tool_call": {
+            "status": "ok",
+            "error": null,
+            "invoked_tool": true,
+            "tool_decision_ms": 860.766,
+            "rag_ms": 16.238,
+            "answer_ttft_ms": 987.258,
+            "answer_total_ms": 1329.663,
+            "combined_ttft_ms": 1864.262,
+            "tool_query": "MSc Data Science entry requirements CGPA Mumbai University 2027 scholarship tier",
+            "answer_preview": "Yes, a 7.4 CGPA from a Tier-2 Mumbai University college converts to a 67% to 74% WAM equivalent, which meets the 65% minimum entry requireme"
+          },
+          "savings_ms": 924.744
+        },
+        {
+          "id": "q043",
+          "language": "en",
+          "category": "cross_doc",
+          "pre_turn": {
+            "status": "ok",
+            "error": null,
+            "rag_ms": 22.664,
+            "llm_ttft_ms": 1394.821,
+            "llm_total_ms": 1629.125,
+            "combined_ttft_ms": 1417.485,
+            "answer_preview": "For the Master of Cybersecurity and IT with 4-unit RPL, your total 2027 tuition is A$66,300 and the 18-month single OSHC is A$1,060. Please "
+          },
+          "tool_call": {
+            "status": "ok",
+            "error": null,
+            "invoked_tool": true,
+            "tool_decision_ms": 757.967,
+            "rag_ms": 19.035,
+            "answer_ttft_ms": 973.312,
+            "answer_total_ms": 1211.245,
+            "combined_ttft_ms": 1750.314,
+            "tool_query": "Master of Cybersecurity IT 2027 tuition RPL BTech CS OSHC 485 caveat",
+            "answer_preview": "For a cognate BTech CS student taking 4 units of RPL, the total 2027 tuition for the Master of Cybersecurity and IT is sixty-six thousand th"
+          },
+          "savings_ms": 332.829
+        },
+        {
+          "id": "q062",
+          "language": "hi",
+          "category": "tuition",
+          "pre_turn": {
+            "status": "ok",
+            "error": null,
+            "rag_ms": 23.67,
+            "llm_ttft_ms": 1011.606,
+            "llm_total_ms": 1263.79,
+            "combined_ttft_ms": 1035.276,
+            "answer_preview": "पैसिफिक क्रेस्ट यूनिवर्सिटी में 2027 के लिए बैचलर ऑफ नर्सिंग की वार्षिक ट्यूशन फीस 39,800 ऑस्ट्रेलियाई डॉलर है। इसके अलावा, 36 महीने के सिंग"
+          },
+          "tool_call": {
+            "status": "error",
+            "error": "HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* ",
+            "invoked_tool": false,
+            "tool_decision_ms": null,
+            "rag_ms": null,
+            "answer_ttft_ms": null,
+            "answer_total_ms": null,
+            "combined_ttft_ms": null,
+            "tool_query": null,
+            "answer_preview": null
+          },
+          "savings_ms": null
+        },
+        {
+          "id": "q070",
+          "language": "hi",
+          "category": "admissions",
+          "pre_turn": {
+            "status": "ok",
+            "error": null,
+            "rag_ms": 22.758,
+            "llm_ttft_ms": 3032.394,
+            "llm_total_ms": 3315.421,
+            "combined_ttft_ms": 3055.152,
+            "answer_preview": "भारतीय छात्रों के लिए 7 से 12 cleared backlogs होने पर अकादमिक बोर्ड समीक्षा होती है और WAM में 2 प्रतिशत अंक की कटौती (-2 percentage point "
+          },
+          "tool_call": {
+            "status": "error",
+            "error": "HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* ",
+            "invoked_tool": false,
+            "tool_decision_ms": null,
+            "rag_ms": null,
+            "answer_ttft_ms": null,
+            "answer_total_ms": null,
+            "combined_ttft_ms": null,
+            "tool_query": null,
+            "answer_preview": null
+          },
+          "savings_ms": null
+        },
+        {
+          "id": "q071",
+          "language": "hi",
+          "category": "scholarships",
+          "pre_turn": {
+            "status": "ok",
+            "error": null,
+            "rag_ms": 23.488,
+            "llm_ttft_ms": 4698.308,
+            "llm_total_ms": 4838.598,
+            "combined_ttft_ms": 4721.796,
+            "answer_preview": "नमस्ते! पैसिफिक क्रस्ट यूनिवर्सिटी में 30% मेरिट छात्रवृत्ति के लिए 85.0% या उससे अधिक WAM, 20% छात्रवृत्ति के लिए 75.0% से 84.9% WAM, और 10"
+          },
+          "tool_call": {
+            "status": "error",
+            "error": "HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* ",
+            "invoked_tool": false,
+            "tool_decision_ms": null,
+            "rag_ms": null,
+            "answer_ttft_ms": null,
+            "answer_total_ms": null,
+            "combined_ttft_ms": null,
+            "tool_query": null,
+            "answer_preview": null
+          },
+          "savings_ms": null
+        },
+        {
+          "id": "q077",
+          "language": "hi",
+          "category": "visa",
+          "pre_turn": {
+            "status": "error",
+            "error": "HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* ",
+            "rag_ms": 24.42,
+            "llm_ttft_ms": null,
+            "llm_total_ms": null,
+            "combined_ttft_ms": null,
+            "answer_preview": null
+          },
+          "tool_call": {
+            "status": "error",
+            "error": "HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* ",
+            "invoked_tool": false,
+            "tool_decision_ms": null,
+            "rag_ms": null,
+            "answer_ttft_ms": null,
+            "answer_total_ms": null,
+            "combined_ttft_ms": null,
+            "tool_query": null,
+            "answer_preview": null
+          },
+          "savings_ms": null
+        },
+        {
+          "id": "q079",
+          "language": "hi",
+          "category": "cross_doc",
+          "pre_turn": {
+            "status": "error",
+            "error": "HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* ",
+            "rag_ms": 27.693,
+            "llm_ttft_ms": null,
+            "llm_total_ms": null,
+            "combined_ttft_ms": null,
+            "answer_preview": null
+          },
+          "tool_call": {
+            "status": "error",
+            "error": "HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* ",
+            "invoked_tool": false,
+            "tool_decision_ms": null,
+            "rag_ms": null,
+            "answer_ttft_ms": null,
+            "answer_total_ms": null,
+            "combined_ttft_ms": null,
+            "tool_query": null,
+            "answer_preview": null
+          },
+          "savings_ms": null
+        },
+        {
+          "id": "q086",
+          "language": "hinglish",
+          "category": "tuition",
+          "pre_turn": {
+            "status": "error",
+            "error": "HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* ",
+            "rag_ms": 24.744,
+            "llm_ttft_ms": null,
+            "llm_total_ms": null,
+            "combined_ttft_ms": null,
+            "answer_preview": null
+          },
+          "tool_call": {
+            "status": "error",
+            "error": "HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* ",
+            "invoked_tool": false,
+            "tool_decision_ms": null,
+            "rag_ms": null,
+            "answer_ttft_ms": null,
+            "answer_total_ms": null,
+            "combined_ttft_ms": null,
+            "tool_query": null,
+            "answer_preview": null
+          },
+          "savings_ms": null
+        },
+        {
+          "id": "q093",
+          "language": "hinglish",
+          "category": "scholarships",
+          "pre_turn": {
+            "status": "error",
+            "error": "HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* ",
+            "rag_ms": 28.71,
+            "llm_ttft_ms": null,
+            "llm_total_ms": null,
+            "combined_ttft_ms": null,
+            "answer_preview": null
+          },
+          "tool_call": {
+            "status": "error",
+            "error": "HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* ",
+            "invoked_tool": false,
+            "tool_decision_ms": null,
+            "rag_ms": null,
+            "answer_ttft_ms": null,
+            "answer_total_ms": null,
+            "combined_ttft_ms": null,
+            "tool_query": null,
+            "answer_preview": null
+          },
+          "savings_ms": null
+        },
+        {
+          "id": "q095",
+          "language": "hinglish",
+          "category": "visa",
+          "pre_turn": {
+            "status": "error",
+            "error": "HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* ",
+            "rag_ms": 23.293,
+            "llm_ttft_ms": null,
+            "llm_total_ms": null,
+            "combined_ttft_ms": null,
+            "answer_preview": null
+          },
+          "tool_call": {
+            "status": "error",
+            "error": "HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* ",
+            "invoked_tool": false,
+            "tool_decision_ms": null,
+            "rag_ms": null,
+            "answer_ttft_ms": null,
+            "answer_total_ms": null,
+            "combined_ttft_ms": null,
+            "tool_query": null,
+            "answer_preview": null
+          },
+          "savings_ms": null
+        },
+        {
+          "id": "q096",
+          "language": "hinglish",
+          "category": "cross_doc",
+          "pre_turn": {
+            "status": "error",
+            "error": "HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* ",
+            "rag_ms": 23.475,
+            "llm_ttft_ms": null,
+            "llm_total_ms": null,
+            "combined_ttft_ms": null,
+            "answer_preview": null
+          },
+          "tool_call": {
+            "status": "error",
+            "error": "HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* ",
+            "invoked_tool": false,
+            "tool_decision_ms": null,
+            "rag_ms": null,
+            "answer_ttft_ms": null,
+            "answer_total_ms": null,
+            "combined_ttft_ms": null,
+            "tool_query": null,
+            "answer_preview": null
+          },
+          "savings_ms": null
+        }
+      ]
     },
-    {
-      "id": "q2_en_nursing",
-      "language": "en",
-      "category": "english_proficiency",
-      "query": "What is the minimum IELTS score for Bachelor of Nursing AHPRA registration?",
-      "rag_ms": 0.172,
-      "low_confidence": false,
-      "include_archived": false,
-      "top_doc_id": "pcu-03-bachelor-nursing-ahpra"
+    "ablation_b_elevenlabs_tts_ttfb": {
+      "voice_id": "kdmDKE6EkgrWrrykO9Qt",
+      "voice_label": "Alexandra",
+      "output_format": "mp3_22050_32",
+      "sample_count": 10,
+      "warmup_excluded": true,
+      "alternating_order": true,
+      "models": {
+        "eleven_flash_v2_5": {
+          "label": "ElevenLabs Flash v2.5",
+          "endpoint": "POST /v1/text-to-speech/{voice_id}/stream",
+          "pricing_key": "elevenlabs-flash-v2.5",
+          "success_count": 10,
+          "error_count": 0,
+          "ttfb_ms": {
+            "p50": 193.672,
+            "p95": 204.482,
+            "mean": 194.065
+          },
+          "total_ms": {
+            "p50": 332.505,
+            "p95": 385.352,
+            "mean": 335.568
+          },
+          "audio_bytes": {
+            "p50": 37085.5,
+            "p95": 51625.15,
+            "mean": 40262.1,
+            "total": 402621
+          },
+          "tts_cost_per_minute_usd": 0.072,
+          "voice_stack_cost_per_minute_usd": 0.087704
+        },
+        "eleven_turbo_v2_5": {
+          "label": "ElevenLabs Turbo v2.5",
+          "endpoint": "POST /v1/text-to-speech/{voice_id}/stream",
+          "pricing_key": "elevenlabs-turbo-v2.5",
+          "success_count": 10,
+          "error_count": 0,
+          "ttfb_ms": {
+            "p50": 316.275,
+            "p95": 384.363,
+            "mean": 310.433
+          },
+          "total_ms": {
+            "p50": 335.548,
+            "p95": 394.535,
+            "mean": 336.363
+          },
+          "audio_bytes": {
+            "p50": 41004.0,
+            "p95": 49776.0,
+            "mean": 39959.2,
+            "total": 399592
+          },
+          "tts_cost_per_minute_usd": 0.072,
+          "voice_stack_cost_per_minute_usd": 0.087704
+        },
+        "eleven_v4_turbo": {
+          "label": "ElevenLabs v4 Turbo",
+          "endpoint": "POST /v1/text-to-dialogue/stream",
+          "pricing_key": "elevenlabs-v4-turbo",
+          "success_count": 10,
+          "error_count": 0,
+          "ttfb_ms": {
+            "p50": 337.651,
+            "p95": 455.272,
+            "mean": 336.432
+          },
+          "total_ms": {
+            "p50": 1483.945,
+            "p95": 2213.802,
+            "mean": 1599.418
+          },
+          "audio_bytes": {
+            "p50": 44295.5,
+            "p95": 53297.15,
+            "mean": 44682.2,
+            "total": 446822
+          },
+          "tts_cost_per_minute_usd": 0.072,
+          "voice_stack_cost_per_minute_usd": 0.087704
+        },
+        "eleven_v4": {
+          "label": "ElevenLabs v4",
+          "endpoint": "POST /v1/text-to-dialogue/stream",
+          "pricing_key": "elevenlabs-v4",
+          "success_count": 10,
+          "error_count": 0,
+          "ttfb_ms": {
+            "p50": 1035.128,
+            "p95": 1309.74,
+            "mean": 1081.752
+          },
+          "total_ms": {
+            "p50": 3752.668,
+            "p95": 5218.325,
+            "mean": 3884.413
+          },
+          "audio_bytes": {
+            "p50": 43459.5,
+            "p95": 54786.55,
+            "mean": 44598.5,
+            "total": 445985
+          },
+          "tts_cost_per_minute_usd": 0.096,
+          "voice_stack_cost_per_minute_usd": 0.111704
+        }
+      },
+      "comparisons_vs_flash": {
+        "eleven_turbo_v2_5": {
+          "ttfb_p50_delta_ms": 122.603,
+          "ttfb_p95_delta_ms": 179.881,
+          "ttfb_mean_delta_ms": 116.368,
+          "tts_cost_delta_per_minute_usd": 0.0,
+          "stack_cost_delta_per_minute_usd": 0.0
+        },
+        "eleven_v4_turbo": {
+          "ttfb_p50_delta_ms": 143.979,
+          "ttfb_p95_delta_ms": 250.79,
+          "ttfb_mean_delta_ms": 142.367,
+          "tts_cost_delta_per_minute_usd": 0.0,
+          "stack_cost_delta_per_minute_usd": 0.0
+        },
+        "eleven_v4": {
+          "ttfb_p50_delta_ms": 841.456,
+          "ttfb_p95_delta_ms": 1105.258,
+          "ttfb_mean_delta_ms": 887.687,
+          "tts_cost_delta_per_minute_usd": 0.024,
+          "stack_cost_delta_per_minute_usd": 0.024
+        }
+      },
+      "comparison_v4_minus_flash": {
+        "ttfb_p50_delta_ms": 841.456,
+        "ttfb_p95_delta_ms": 1105.258,
+        "ttfb_mean_delta_ms": 887.687,
+        "tts_cost_delta_per_minute_usd": 0.024,
+        "stack_cost_delta_per_minute_usd": 0.024
+      },
+      "per_sample": [
+        {
+          "id": "tts_01_en",
+          "language": "en",
+          "chars": 122,
+          "eleven_flash_v2_5": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 191.05,
+            "total_ms": 336.194,
+            "audio_bytes": 43930
+          },
+          "eleven_turbo_v2_5": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 259.264,
+            "total_ms": 310.803,
+            "audio_bytes": 41944
+          },
+          "eleven_v4_turbo": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 246.214,
+            "total_ms": 1454.994,
+            "audio_bytes": 48005
+          },
+          "eleven_v4": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 936.228,
+            "total_ms": 3720.288,
+            "audio_bytes": 46333
+          }
+        },
+        {
+          "id": "tts_02_en",
+          "language": "en",
+          "chars": 125,
+          "eleven_turbo_v2_5": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 263.925,
+            "total_ms": 330.17,
+            "audio_bytes": 42258
+          },
+          "eleven_v4_turbo": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 468.842,
+            "total_ms": 1583.171,
+            "audio_bytes": 46333
+          },
+          "eleven_v4": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 1211.537,
+            "total_ms": 3785.047,
+            "audio_bytes": 45706
+          },
+          "eleven_flash_v2_5": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 186.464,
+            "total_ms": 308.209,
+            "audio_bytes": 37660
+          }
+        },
+        {
+          "id": "tts_03_en",
+          "language": "en",
+          "chars": 129,
+          "eleven_v4_turbo": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 257.297,
+            "total_ms": 1260.687,
+            "audio_bytes": 38392
+          },
+          "eleven_v4": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 1006.336,
+            "total_ms": 3034.947,
+            "audio_bytes": 38705
+          },
+          "eleven_flash_v2_5": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 199.198,
+            "total_ms": 311.694,
+            "audio_bytes": 33899
+          },
+          "eleven_turbo_v2_5": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 322.504,
+            "total_ms": 331.576,
+            "audio_bytes": 34317
+          }
+        },
+        {
+          "id": "tts_04_en",
+          "language": "en",
+          "chars": 128,
+          "eleven_v4": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 1012.781,
+            "total_ms": 3138.289,
+            "audio_bytes": 38705
+          },
+          "eleven_flash_v2_5": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 188.896,
+            "total_ms": 343.693,
+            "audio_bytes": 35988
+          },
+          "eleven_turbo_v2_5": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 329.785,
+            "total_ms": 339.519,
+            "audio_bytes": 32436
+          },
+          "eleven_v4_turbo": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 298.233,
+            "total_ms": 1105.859,
+            "audio_bytes": 39019
+          }
+        },
+        {
+          "id": "tts_05_hi",
+          "language": "hi",
+          "chars": 120,
+          "eleven_flash_v2_5": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 196.97,
+            "total_ms": 404.992,
+            "audio_bytes": 53647
+          },
+          "eleven_turbo_v2_5": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 390.697,
+            "total_ms": 402.299,
+            "audio_bytes": 52080
+          },
+          "eleven_v4_turbo": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 398.122,
+            "total_ms": 2397.631,
+            "audio_bytes": 53438
+          },
+          "eleven_v4": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 1138.04,
+            "total_ms": 5889.219,
+            "audio_bytes": 53752
+          }
+        },
+        {
+          "id": "tts_06_hi",
+          "language": "hi",
+          "chars": 118,
+          "eleven_turbo_v2_5": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 376.621,
+            "total_ms": 385.045,
+            "audio_bytes": 35048
+          },
+          "eleven_v4_turbo": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 438.686,
+            "total_ms": 1512.897,
+            "audio_bytes": 39959
+          },
+          "eleven_v4": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 1390.088,
+            "total_ms": 4238.952,
+            "audio_bytes": 40586
+          },
+          "eleven_flash_v2_5": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 208.805,
+            "total_ms": 320.449,
+            "audio_bytes": 35257
+          }
+        },
+        {
+          "id": "tts_07_hi",
+          "language": "hi",
+          "chars": 106,
+          "eleven_v4_turbo": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 187.289,
+            "total_ms": 1420.973,
+            "audio_bytes": 35153
+          },
+          "eleven_v4": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 1025.341,
+            "total_ms": 3054.965,
+            "audio_bytes": 34839
+          },
+          "eleven_flash_v2_5": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 185.206,
+            "total_ms": 302.368,
+            "audio_bytes": 30973
+          },
+          "eleven_turbo_v2_5": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 226.834,
+            "total_ms": 276.066,
+            "audio_bytes": 30555
+          }
+        },
+        {
+          "id": "tts_08_hinglish",
+          "language": "hinglish",
+          "chars": 126,
+          "eleven_v4": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 1044.916,
+            "total_ms": 4398.344,
+            "audio_bytes": 55633
+          },
+          "eleven_flash_v2_5": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 189.957,
+            "total_ms": 337.919,
+            "audio_bytes": 45602
+          },
+          "eleven_turbo_v2_5": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 333.285,
+            "total_ms": 341.433,
+            "audio_bytes": 43930
+          },
+          "eleven_v4_turbo": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 403.237,
+            "total_ms": 1933.046,
+            "audio_bytes": 53125
+          }
+        },
+        {
+          "id": "tts_09_hinglish",
+          "language": "hinglish",
+          "chars": 131,
+          "eleven_flash_v2_5": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 196.294,
+            "total_ms": 328.815,
+            "audio_bytes": 36511
+          },
+          "eleven_turbo_v2_5": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 291.374,
+            "total_ms": 307.099,
+            "audio_bytes": 40064
+          },
+          "eleven_v4_turbo": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 289.326,
+            "total_ms": 1335.801,
+            "audio_bytes": 42258
+          },
+          "eleven_v4": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 1003.03,
+            "total_ms": 3562.684,
+            "audio_bytes": 41213
+          }
+        },
+        {
+          "id": "tts_10_hinglish",
+          "language": "hinglish",
+          "chars": 146,
+          "eleven_turbo_v2_5": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 310.046,
+            "total_ms": 339.623,
+            "audio_bytes": 46960
+          },
+          "eleven_v4_turbo": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 377.069,
+            "total_ms": 1989.122,
+            "audio_bytes": 51140
+          },
+          "eleven_v4": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 1049.219,
+            "total_ms": 4021.392,
+            "audio_bytes": 50513
+          },
+          "eleven_flash_v2_5": {
+            "status": "ok",
+            "error": null,
+            "ttfb_ms": 197.805,
+            "total_ms": 361.348,
+            "audio_bytes": 49154
+          }
+        }
+      ]
     },
-    {
-      "id": "q3_hinglish_fees",
-      "language": "hinglish",
-      "category": "bilingual_hinglish",
-      "query": "MSc Data Science ki 2027 fees aur merit scholarship kitni hai?",
-      "rag_ms": 0.207,
-      "low_confidence": false,
-      "include_archived": false,
-      "top_doc_id": "pcu-02-msc-data-science-ai"
-    },
-    {
-      "id": "q4_hi_visa",
-      "language": "hi",
-      "category": "bilingual_hindi",
-      "query": "\u0905\u0902\u0924\u0930\u094d\u0930\u093e\u0937\u094d\u091f\u094d\u0930\u0940\u092f \u091b\u093e\u0924\u094d\u0930\u094b\u0902 \u0915\u0947 \u0932\u093f\u090f Subclass 500 \u0935\u0940\u091c\u093c\u093e \u0914\u0930 OSHC \u0928\u093f\u092f\u092e \u0915\u094d\u092f\u093e \u0939\u0948\u0902?",
-      "rag_ms": 0.174,
-      "low_confidence": false,
-      "include_archived": false,
-      "top_doc_id": "pcu-12-student-visa-500-guidance"
-    },
-    {
-      "id": "q5_en_archived",
-      "language": "en",
-      "category": "archived_filter",
-      "query": "What were the 2026 archived tuition fees for MBA Global Business?",
-      "rag_ms": 0.157,
-      "low_confidence": false,
-      "include_archived": true,
-      "top_doc_id": "pcu-07-tuition-fees-2026-archived"
+    "ablation_c_stt_accuracy_and_rag": {
+      "tts_synthesis_model": "eleven_v4",
+      "tts_voice_id": "kdmDKE6EkgrWrrykO9Qt",
+      "tts_voice_label": "Alexandra",
+      "audio_format": "wav_pcm_16000",
+      "stt_provider": "deepgram",
+      "stt_model": "nova-3",
+      "stt_language": "multi",
+      "stt_transport": "REST /v1/listen",
+      "stt_smart_format": true,
+      "domain_keyterms": [
+        "Pacific Crest University",
+        "PCU",
+        "AHPRA",
+        "CRICOS",
+        "OSHC",
+        "WAM",
+        "CGPA",
+        "AUD",
+        "CoE",
+        "IELTS",
+        "PTE",
+        "Subclass 500",
+        "Subclass 485"
+      ],
+      "target_domain_terms": [
+        "CGPA",
+        "WAM",
+        "AUD",
+        "CRICOS",
+        "OSHC",
+        "PCU",
+        "Subclass 485",
+        "2027"
+      ],
+      "sample_count": 15,
+      "language_breakdown": {
+        "en": 6,
+        "hi": 5,
+        "hinglish": 4
+      },
+      "warmup_excluded": true,
+      "alternating_order": true,
+      "hinglish_script_note": "eval/questions_100.jsonl stores Hinglish ground-truth queries in Romanized Latin script, whereas Deepgram Nova-3 language=multi transcribes Hindi words and spoken numbers in Devanagari; WER/CER is computed faithfully without rewriting scripts.",
+      "clean_text_retrieval": {
+        "recall_at_5": 1.0,
+        "hit_rate_at_5": 1.0,
+        "mrr": 1.0,
+        "by_language": {
+          "en": {
+            "count": 6,
+            "recall_at_5": 1.0,
+            "hit_rate_at_5": 1.0,
+            "mrr": 1.0
+          },
+          "hi": {
+            "count": 5,
+            "recall_at_5": 1.0,
+            "hit_rate_at_5": 1.0,
+            "mrr": 1.0
+          },
+          "hinglish": {
+            "count": 4,
+            "recall_at_5": 1.0,
+            "hit_rate_at_5": 1.0,
+            "mrr": 1.0
+          }
+        }
+      },
+      "variants": {
+        "without_keyterms": {
+          "success_count": 15,
+          "error_count": 0,
+          "stt_latency_ms": {
+            "p50": 825.548,
+            "p95": 1103.688,
+            "mean": 831.299
+          },
+          "wer": 0.2975,
+          "cer": 0.249,
+          "domain_term_recognition_rate": 0.5333,
+          "domain_terms_matched": 16,
+          "domain_terms_total": 30,
+          "by_term": {
+            "CGPA": {
+              "matched": 2,
+              "total": 3,
+              "rate": 0.6667
+            },
+            "WAM": {
+              "matched": 4,
+              "total": 5,
+              "rate": 0.8
+            },
+            "AUD": {
+              "matched": 2,
+              "total": 2,
+              "rate": 1.0
+            },
+            "CRICOS": {
+              "matched": 0,
+              "total": 2,
+              "rate": 0.0
+            },
+            "OSHC": {
+              "matched": 3,
+              "total": 3,
+              "rate": 1.0
+            },
+            "PCU": {
+              "matched": 2,
+              "total": 3,
+              "rate": 0.6667
+            },
+            "Subclass 485": {
+              "matched": 0,
+              "total": 4,
+              "rate": 0.0
+            },
+            "2027": {
+              "matched": 3,
+              "total": 8,
+              "rate": 0.375
+            }
+          },
+          "post_asr_recall_at_5": 1.0,
+          "post_asr_hit_rate_at_5": 1.0,
+          "post_asr_mrr": 0.9667,
+          "recall_at_5_delta": 0.0,
+          "by_language": {
+            "en": {
+              "count": 6,
+              "stt_latency_ms": {
+                "p50": 860.183,
+                "p95": 1084.744,
+                "mean": 874.07
+              },
+              "wer": 0.176,
+              "cer": 0.1604,
+              "domain_term_recognition_rate": 0.4615,
+              "domain_terms_matched": 6,
+              "domain_terms_total": 13,
+              "clean_recall_at_5": 1.0,
+              "post_asr_recall_at_5": 1.0,
+              "post_asr_hit_rate_at_5": 1.0,
+              "post_asr_mrr": 1.0,
+              "recall_at_5_delta": 0.0
+            },
+            "hi": {
+              "count": 5,
+              "stt_latency_ms": {
+                "p50": 693.993,
+                "p95": 1062.22,
+                "mean": 767.807
+              },
+              "wer": 0.1942,
+              "cer": 0.2019,
+              "domain_term_recognition_rate": 0.6667,
+              "domain_terms_matched": 6,
+              "domain_terms_total": 9,
+              "clean_recall_at_5": 1.0,
+              "post_asr_recall_at_5": 1.0,
+              "post_asr_hit_rate_at_5": 1.0,
+              "post_asr_mrr": 0.9,
+              "recall_at_5_delta": 0.0
+            },
+            "hinglish": {
+              "count": 4,
+              "stt_latency_ms": {
+                "p50": 865.677,
+                "p95": 978.962,
+                "mean": 846.509
+              },
+              "wer": 0.5909,
+              "cer": 0.4294,
+              "domain_term_recognition_rate": 0.5,
+              "domain_terms_matched": 4,
+              "domain_terms_total": 8,
+              "clean_recall_at_5": 1.0,
+              "post_asr_recall_at_5": 1.0,
+              "post_asr_hit_rate_at_5": 1.0,
+              "post_asr_mrr": 1.0,
+              "recall_at_5_delta": 0.0
+            }
+          }
+        },
+        "with_keyterms": {
+          "success_count": 15,
+          "error_count": 0,
+          "stt_latency_ms": {
+            "p50": 813.087,
+            "p95": 1454.879,
+            "mean": 855.954
+          },
+          "wer": 0.2943,
+          "cer": 0.2444,
+          "domain_term_recognition_rate": 0.5667,
+          "domain_terms_matched": 17,
+          "domain_terms_total": 30,
+          "by_term": {
+            "CGPA": {
+              "matched": 1,
+              "total": 3,
+              "rate": 0.3333
+            },
+            "WAM": {
+              "matched": 5,
+              "total": 5,
+              "rate": 1.0
+            },
+            "AUD": {
+              "matched": 2,
+              "total": 2,
+              "rate": 1.0
+            },
+            "CRICOS": {
+              "matched": 0,
+              "total": 2,
+              "rate": 0.0
+            },
+            "OSHC": {
+              "matched": 3,
+              "total": 3,
+              "rate": 1.0
+            },
+            "PCU": {
+              "matched": 3,
+              "total": 3,
+              "rate": 1.0
+            },
+            "Subclass 485": {
+              "matched": 0,
+              "total": 4,
+              "rate": 0.0
+            },
+            "2027": {
+              "matched": 3,
+              "total": 8,
+              "rate": 0.375
+            }
+          },
+          "post_asr_recall_at_5": 1.0,
+          "post_asr_hit_rate_at_5": 1.0,
+          "post_asr_mrr": 0.9667,
+          "recall_at_5_delta": 0.0,
+          "by_language": {
+            "en": {
+              "count": 6,
+              "stt_latency_ms": {
+                "p50": 681.448,
+                "p95": 949.049,
+                "mean": 686.89
+              },
+              "wer": 0.176,
+              "cer": 0.1618,
+              "domain_term_recognition_rate": 0.4615,
+              "domain_terms_matched": 6,
+              "domain_terms_total": 13,
+              "clean_recall_at_5": 1.0,
+              "post_asr_recall_at_5": 1.0,
+              "post_asr_hit_rate_at_5": 1.0,
+              "post_asr_mrr": 1.0,
+              "recall_at_5_delta": 0.0
+            },
+            "hi": {
+              "count": 5,
+              "stt_latency_ms": {
+                "p50": 934.704,
+                "p95": 1616.019,
+                "mean": 1009.496
+              },
+              "wer": 0.1748,
+              "cer": 0.181,
+              "domain_term_recognition_rate": 0.7778,
+              "domain_terms_matched": 7,
+              "domain_terms_total": 9,
+              "clean_recall_at_5": 1.0,
+              "post_asr_recall_at_5": 1.0,
+              "post_asr_hit_rate_at_5": 1.0,
+              "post_asr_mrr": 0.9,
+              "recall_at_5_delta": 0.0
+            },
+            "hinglish": {
+              "count": 4,
+              "stt_latency_ms": {
+                "p50": 856.454,
+                "p95": 1262.367,
+                "mean": 917.622
+              },
+              "wer": 0.6023,
+              "cer": 0.4335,
+              "domain_term_recognition_rate": 0.5,
+              "domain_terms_matched": 4,
+              "domain_terms_total": 8,
+              "clean_recall_at_5": 1.0,
+              "post_asr_recall_at_5": 1.0,
+              "post_asr_hit_rate_at_5": 1.0,
+              "post_asr_mrr": 1.0,
+              "recall_at_5_delta": 0.0
+            }
+          }
+        }
+      },
+      "per_clip": [
+        {
+          "id": "q001",
+          "language": "en",
+          "category": "tuition",
+          "query": "What are the 2027 annual and total tuition fees in AUD for MSc in Data Science and AI?",
+          "audio_cache_file": "q001_e6d6e1bfd729.wav",
+          "audio_from_cache": true,
+          "audio_bytes": 261804,
+          "expected_doc_ids": [
+            "pcu-06-tuition-fees-2027",
+            "pcu-02-msc-data-science-ai"
+          ],
+          "expected_domain_terms": [
+            "AUD",
+            "2027"
+          ],
+          "clean_retrieval": {
+            "retrieved_doc_ids": [
+              "pcu-02-msc-data-science-ai",
+              "pcu-06-tuition-fees-2027",
+              "pcu-03-bachelor-nursing-ahpra",
+              "pcu-11-application-deadlines-2027",
+              "pcu-04-master-cybersecurity-it"
+            ],
+            "recall_at_5": 1.0,
+            "hit_at_5": 1.0,
+            "mrr": 1.0
+          },
+          "without_keyterms": {
+            "status": "ok",
+            "error": null,
+            "latency_ms": 1023.157,
+            "transcript": "What are the twenty twenty seven Annual and Total Tuition Fees in AUD for MSC in Data Science and AI?",
+            "confidence": 1.0,
+            "wer": 0.1667,
+            "cer": 0.2235,
+            "word_edits": 3,
+            "ref_words": 18,
+            "char_edits": 19,
+            "ref_chars": 85,
+            "matched_domain_terms": [
+              "AUD"
+            ],
+            "domain_terms_matched": 1,
+            "domain_terms_total": 2,
+            "post_asr_retrieved_doc_ids": [
+              "pcu-02-msc-data-science-ai",
+              "pcu-06-tuition-fees-2027",
+              "pcu-03-bachelor-nursing-ahpra",
+              "pcu-04-master-cybersecurity-it",
+              "pcu-05-mba-global-business"
+            ],
+            "post_asr_recall_at_5": 1.0,
+            "post_asr_hit_at_5": 1.0,
+            "post_asr_mrr": 1.0
+          },
+          "with_keyterms": {
+            "status": "ok",
+            "error": null,
+            "latency_ms": 522.044,
+            "transcript": "What are the twenty twenty seven Annual and Total Tuition Fees in AUD for MSC in Data Science and AI?",
+            "confidence": 1.0,
+            "wer": 0.1667,
+            "cer": 0.2235,
+            "word_edits": 3,
+            "ref_words": 18,
+            "char_edits": 19,
+            "ref_chars": 85,
+            "matched_domain_terms": [
+              "AUD"
+            ],
+            "domain_terms_matched": 1,
+            "domain_terms_total": 2,
+            "post_asr_retrieved_doc_ids": [
+              "pcu-02-msc-data-science-ai",
+              "pcu-06-tuition-fees-2027",
+              "pcu-03-bachelor-nursing-ahpra",
+              "pcu-04-master-cybersecurity-it",
+              "pcu-05-mba-global-business"
+            ],
+            "post_asr_recall_at_5": 1.0,
+            "post_asr_hit_at_5": 1.0,
+            "post_asr_mrr": 1.0
+          }
+        },
+        {
+          "id": "q012",
+          "language": "en",
+          "category": "admissions",
+          "query": "What are Pacific Crest University's CRICOS provider code, TEQSA ID, and street addresses in Melbourne and Geelong?",
+          "audio_cache_file": "q012_d036671e9278.wav",
+          "audio_from_cache": true,
+          "audio_bytes": 261804,
+          "expected_doc_ids": [
+            "pcu-01-overview-campuses"
+          ],
+          "expected_domain_terms": [
+            "CRICOS"
+          ],
+          "clean_retrieval": {
+            "retrieved_doc_ids": [
+              "pcu-01-overview-campuses",
+              "pcu-13-post-study-work-485-overview",
+              "pcu-12-student-visa-500-guidance",
+              "pcu-01-overview-campuses",
+              "pcu-08-scholarships-merit-2027"
+            ],
+            "recall_at_5": 1.0,
+            "hit_at_5": 1.0,
+            "mrr": 1.0
+          },
+          "with_keyterms": {
+            "status": "ok",
+            "error": null,
+            "latency_ms": 753.274,
+            "transcript": "What are Pacific Crest University's Crico's provider code, Texas ID, and street addresses in Melbourne and Geelong?",
+            "confidence": 1.0,
+            "wer": 0.0588,
+            "cer": 0.0273,
+            "word_edits": 1,
+            "ref_words": 17,
+            "char_edits": 3,
+            "ref_chars": 110,
+            "matched_domain_terms": [],
+            "domain_terms_matched": 0,
+            "domain_terms_total": 1,
+            "post_asr_retrieved_doc_ids": [
+              "pcu-01-overview-campuses",
+              "pcu-13-post-study-work-485-overview",
+              "pcu-12-student-visa-500-guidance",
+              "pcu-01-overview-campuses",
+              "pcu-08-scholarships-merit-2027"
+            ],
+            "post_asr_recall_at_5": 1.0,
+            "post_asr_hit_at_5": 1.0,
+            "post_asr_mrr": 1.0
+          },
+          "without_keyterms": {
+            "status": "ok",
+            "error": null,
+            "latency_ms": 825.548,
+            "transcript": "What are Pacific Crest University's Crico's provider code, Texas ID, and street addresses in Melbourne and Geelong?",
+            "confidence": 1.0,
+            "wer": 0.0588,
+            "cer": 0.0273,
+            "word_edits": 1,
+            "ref_words": 17,
+            "char_edits": 3,
+            "ref_chars": 110,
+            "matched_domain_terms": [],
+            "domain_terms_matched": 0,
+            "domain_terms_total": 1,
+            "post_asr_retrieved_doc_ids": [
+              "pcu-01-overview-campuses",
+              "pcu-13-post-study-work-485-overview",
+              "pcu-12-student-visa-500-guidance",
+              "pcu-01-overview-campuses",
+              "pcu-08-scholarships-merit-2027"
+            ],
+            "post_asr_recall_at_5": 1.0,
+            "post_asr_hit_at_5": 1.0,
+            "post_asr_mrr": 1.0
+          }
+        },
+        {
+          "id": "q025",
+          "language": "en",
+          "category": "scholarships",
+          "query": "What are the minimum PCU Australian WAM thresholds and discount percentages for the three 2027 Merit Scholarships?",
+          "audio_cache_file": "q025_8bb13942c4e7.wav",
+          "audio_from_cache": true,
+          "audio_bytes": 300204,
+          "expected_doc_ids": [
+            "pcu-08-scholarships-merit-2027"
+          ],
+          "expected_domain_terms": [
+            "WAM",
+            "PCU",
+            "2027"
+          ],
+          "clean_retrieval": {
+            "retrieved_doc_ids": [
+              "pcu-08-scholarships-merit-2027",
+              "pcu-09-indian-grading-conversion",
+              "pcu-04-master-cybersecurity-it",
+              "pcu-16-faq-bilingual-glossary",
+              "pcu-08-scholarships-merit-2027"
+            ],
+            "recall_at_5": 1.0,
+            "hit_at_5": 1.0,
+            "mrr": 1.0
+          },
+          "without_keyterms": {
+            "status": "ok",
+            "error": null,
+            "latency_ms": 894.819,
+            "transcript": "What are the minimum PCU Australian WAM thresholds and discount percentages for the 03/2027 Merit Scholarships?",
+            "confidence": 0.9995,
+            "wer": 0.0588,
+            "cer": 0.0442,
+            "word_edits": 1,
+            "ref_words": 17,
+            "char_edits": 5,
+            "ref_chars": 113,
+            "matched_domain_terms": [
+              "WAM",
+              "PCU",
+              "2027"
+            ],
+            "domain_terms_matched": 3,
+            "domain_terms_total": 3,
+            "post_asr_retrieved_doc_ids": [
+              "pcu-08-scholarships-merit-2027",
+              "pcu-09-indian-grading-conversion",
+              "pcu-04-master-cybersecurity-it",
+              "pcu-16-faq-bilingual-glossary",
+              "pcu-02-msc-data-science-ai"
+            ],
+            "post_asr_recall_at_5": 1.0,
+            "post_asr_hit_at_5": 1.0,
+            "post_asr_mrr": 1.0
+          },
+          "with_keyterms": {
+            "status": "ok",
+            "error": null,
+            "latency_ms": 383.122,
+            "transcript": "What are the minimum PCU Australian WAM thresholds and discount percentages for the 03/2027 Merit Scholarships?",
+            "confidence": 0.9995,
+            "wer": 0.0588,
+            "cer": 0.0442,
+            "word_edits": 1,
+            "ref_words": 17,
+            "char_edits": 5,
+            "ref_chars": 113,
+            "matched_domain_terms": [
+              "WAM",
+              "PCU",
+              "2027"
+            ],
+            "domain_terms_matched": 3,
+            "domain_terms_total": 3,
+            "post_asr_retrieved_doc_ids": [
+              "pcu-08-scholarships-merit-2027",
+              "pcu-09-indian-grading-conversion",
+              "pcu-04-master-cybersecurity-it",
+              "pcu-16-faq-bilingual-glossary",
+              "pcu-02-msc-data-science-ai"
+            ],
+            "post_asr_recall_at_5": 1.0,
+            "post_asr_hit_at_5": 1.0,
+            "post_asr_mrr": 1.0
+          }
+        },
+        {
+          "id": "q036",
+          "language": "en",
+          "category": "visa",
+          "query": "What is the Subclass 485 Post-Higher Education Work base duration and the CRICOS Australian Study Requirement?",
+          "audio_cache_file": "q036_f1146604b034.wav",
+          "audio_from_cache": true,
+          "audio_bytes": 272044,
+          "expected_doc_ids": [
+            "pcu-13-post-study-work-485-overview"
+          ],
+          "expected_domain_terms": [
+            "CRICOS",
+            "Subclass 485"
+          ],
+          "clean_retrieval": {
+            "retrieved_doc_ids": [
+              "pcu-13-post-study-work-485-overview",
+              "pcu-12-student-visa-500-guidance",
+              "pcu-04-master-cybersecurity-it",
+              "pcu-03-bachelor-nursing-ahpra",
+              "pcu-13-post-study-work-485-overview"
+            ],
+            "recall_at_5": 1.0,
+            "hit_at_5": 1.0,
+            "mrr": 1.0
+          },
+          "with_keyterms": {
+            "status": "ok",
+            "error": null,
+            "latency_ms": 881.824,
+            "transcript": "What is the subclass four eighty five post higher education work based duration and the CRICO's Australian study requirement?",
+            "confidence": 0.9951,
+            "wer": 0.2353,
+            "cer": 0.156,
+            "word_edits": 4,
+            "ref_words": 17,
+            "char_edits": 17,
+            "ref_chars": 109,
+            "matched_domain_terms": [],
+            "domain_terms_matched": 0,
+            "domain_terms_total": 2,
+            "post_asr_retrieved_doc_ids": [
+              "pcu-13-post-study-work-485-overview",
+              "pcu-12-student-visa-500-guidance",
+              "pcu-04-master-cybersecurity-it",
+              "pcu-13-post-study-work-485-overview",
+              "pcu-08-scholarships-merit-2027"
+            ],
+            "post_asr_recall_at_5": 1.0,
+            "post_asr_hit_at_5": 1.0,
+            "post_asr_mrr": 1.0
+          },
+          "without_keyterms": {
+            "status": "ok",
+            "error": null,
+            "latency_ms": 808.112,
+            "transcript": "What is the subclass four eight five post higher education work based duration and the CRICO's Australian study requirement?",
+            "confidence": 0.9961,
+            "wer": 0.2353,
+            "cer": 0.1468,
+            "word_edits": 4,
+            "ref_words": 17,
+            "char_edits": 16,
+            "ref_chars": 109,
+            "matched_domain_terms": [],
+            "domain_terms_matched": 0,
+            "domain_terms_total": 2,
+            "post_asr_retrieved_doc_ids": [
+              "pcu-13-post-study-work-485-overview",
+              "pcu-12-student-visa-500-guidance",
+              "pcu-04-master-cybersecurity-it",
+              "pcu-13-post-study-work-485-overview",
+              "pcu-08-scholarships-merit-2027"
+            ],
+            "post_asr_recall_at_5": 1.0,
+            "post_asr_hit_at_5": 1.0,
+            "post_asr_mrr": 1.0
+          }
+        },
+        {
+          "id": "q040",
+          "language": "en",
+          "category": "cross_doc",
+          "query": "If an applicant from a Tier-2 Mumbai University college has a 7.4 CGPA, do they meet MSc Data Science entry and which 2027 scholarship tier applies?",
+          "audio_cache_file": "q040_f1fcad6ef903.wav",
+          "audio_from_cache": true,
+          "audio_bytes": 400044,
+          "expected_doc_ids": [
+            "pcu-09-indian-grading-conversion",
+            "pcu-02-msc-data-science-ai",
+            "pcu-08-scholarships-merit-2027"
+          ],
+          "expected_domain_terms": [
+            "CGPA",
+            "2027"
+          ],
+          "clean_retrieval": {
+            "retrieved_doc_ids": [
+              "pcu-09-indian-grading-conversion",
+              "pcu-02-msc-data-science-ai",
+              "pcu-08-scholarships-merit-2027",
+              "pcu-13-post-study-work-485-overview",
+              "pcu-09-indian-grading-conversion"
+            ],
+            "recall_at_5": 1.0,
+            "hit_at_5": 1.0,
+            "mrr": 1.0
+          },
+          "without_keyterms": {
+            "status": "ok",
+            "error": null,
+            "latency_ms": 1105.273,
+            "transcript": "If an applicant from a tier two Mumbai University College has a 7.4 CGPA, do they meet MSC data science entry, and which twenty twenty seven scholarship tier applies?",
+            "confidence": 1.0,
+            "wer": 0.1481,
+            "cer": 0.1507,
+            "word_edits": 4,
+            "ref_words": 27,
+            "char_edits": 22,
+            "ref_chars": 146,
+            "matched_domain_terms": [
+              "CGPA"
+            ],
+            "domain_terms_matched": 1,
+            "domain_terms_total": 2,
+            "post_asr_retrieved_doc_ids": [
+              "pcu-09-indian-grading-conversion",
+              "pcu-02-msc-data-science-ai",
+              "pcu-08-scholarships-merit-2027",
+              "pcu-13-post-study-work-485-overview",
+              "pcu-09-indian-grading-conversion"
+            ],
+            "post_asr_recall_at_5": 1.0,
+            "post_asr_hit_at_5": 1.0,
+            "post_asr_mrr": 1.0
+          },
+          "with_keyterms": {
+            "status": "ok",
+            "error": null,
+            "latency_ms": 609.622,
+            "transcript": "If an applicant from a tier two Mumbai University College has a 7.4 CGPA, do they meet MSC data science entry, and which twenty twenty seven scholarship tier applies?",
+            "confidence": 1.0,
+            "wer": 0.1481,
+            "cer": 0.1507,
+            "word_edits": 4,
+            "ref_words": 27,
+            "char_edits": 22,
+            "ref_chars": 146,
+            "matched_domain_terms": [
+              "CGPA"
+            ],
+            "domain_terms_matched": 1,
+            "domain_terms_total": 2,
+            "post_asr_retrieved_doc_ids": [
+              "pcu-09-indian-grading-conversion",
+              "pcu-02-msc-data-science-ai",
+              "pcu-08-scholarships-merit-2027",
+              "pcu-13-post-study-work-485-overview",
+              "pcu-09-indian-grading-conversion"
+            ],
+            "post_asr_recall_at_5": 1.0,
+            "post_asr_hit_at_5": 1.0,
+            "post_asr_mrr": 1.0
+          }
+        },
+        {
+          "id": "q043",
+          "language": "en",
+          "category": "cross_doc",
+          "query": "If a cognate BTech CS student takes 4-unit RPL in Master of Cybersecurity & IT, what is their total 2027 tuition, 18-month Single OSHC, and Subclass 485 caveat?",
+          "audio_cache_file": "q043_4cccfa2e3f53.wav",
+          "audio_from_cache": true,
+          "audio_bytes": 489644,
+          "expected_doc_ids": [
+            "pcu-04-master-cybersecurity-it",
+            "pcu-06-tuition-fees-2027",
+            "pcu-13-post-study-work-485-overview"
+          ],
+          "expected_domain_terms": [
+            "OSHC",
+            "Subclass 485",
+            "2027"
+          ],
+          "clean_retrieval": {
+            "retrieved_doc_ids": [
+              "pcu-06-tuition-fees-2027",
+              "pcu-04-master-cybersecurity-it",
+              "pcu-13-post-study-work-485-overview",
+              "pcu-11-application-deadlines-2027",
+              "pcu-02-msc-data-science-ai"
+            ],
+            "recall_at_5": 1.0,
+            "hit_at_5": 1.0,
+            "mrr": 1.0
+          },
+          "with_keyterms": {
+            "status": "ok",
+            "error": null,
+            "latency_ms": 971.457,
+            "transcript": "If a Cognate BTech CS student takes four unit RPL in master of cybersecurity and IT, what is their total twenty twenty seven tuition, eighteen month single OSHC, and subclass four eight five caveat?",
+            "confidence": 0.999,
+            "wer": 0.3103,
+            "cer": 0.3247,
+            "word_edits": 9,
+            "ref_words": 29,
+            "char_edits": 50,
+            "ref_chars": 154,
+            "matched_domain_terms": [
+              "OSHC"
+            ],
+            "domain_terms_matched": 1,
+            "domain_terms_total": 3,
+            "post_asr_retrieved_doc_ids": [
+              "pcu-06-tuition-fees-2027",
+              "pcu-04-master-cybersecurity-it",
+              "pcu-13-post-study-work-485-overview",
+              "pcu-11-application-deadlines-2027",
+              "pcu-02-msc-data-science-ai"
+            ],
+            "post_asr_recall_at_5": 1.0,
+            "post_asr_hit_at_5": 1.0,
+            "post_asr_mrr": 1.0
+          },
+          "without_keyterms": {
+            "status": "ok",
+            "error": null,
+            "latency_ms": 587.511,
+            "transcript": "If a Cognate BTech CS student takes four unit RPL in master of cybersecurity and IT, what is their total twenty twenty seven tuition, eighteen month single OSHC, and subclass four eight five caveat?",
+            "confidence": 0.999,
+            "wer": 0.3103,
+            "cer": 0.3247,
+            "word_edits": 9,
+            "ref_words": 29,
+            "char_edits": 50,
+            "ref_chars": 154,
+            "matched_domain_terms": [
+              "OSHC"
+            ],
+            "domain_terms_matched": 1,
+            "domain_terms_total": 3,
+            "post_asr_retrieved_doc_ids": [
+              "pcu-06-tuition-fees-2027",
+              "pcu-04-master-cybersecurity-it",
+              "pcu-13-post-study-work-485-overview",
+              "pcu-11-application-deadlines-2027",
+              "pcu-02-msc-data-science-ai"
+            ],
+            "post_asr_recall_at_5": 1.0,
+            "post_asr_hit_at_5": 1.0,
+            "post_asr_mrr": 1.0
+          }
+        },
+        {
+          "id": "q062",
+          "language": "hi",
+          "category": "tuition",
+          "query": "Bachelor of Nursing की 2027 वार्षिक ट्यूशन फीस और 36 महीने का Single OSHC खर्च कितना है?",
+          "audio_cache_file": "q062_a5d8e904b009.wav",
+          "audio_from_cache": true,
+          "audio_bytes": 287404,
+          "expected_doc_ids": [
+            "pcu-06-tuition-fees-2027",
+            "pcu-03-bachelor-nursing-ahpra"
+          ],
+          "expected_domain_terms": [
+            "OSHC",
+            "2027"
+          ],
+          "clean_retrieval": {
+            "retrieved_doc_ids": [
+              "pcu-03-bachelor-nursing-ahpra",
+              "pcu-06-tuition-fees-2027",
+              "pcu-11-application-deadlines-2027",
+              "pcu-05-mba-global-business",
+              "pcu-08-scholarships-merit-2027"
+            ],
+            "recall_at_5": 1.0,
+            "hit_at_5": 1.0,
+            "mrr": 1.0
+          },
+          "without_keyterms": {
+            "status": "ok",
+            "error": null,
+            "latency_ms": 517.141,
+            "transcript": "Bachelor of नर्सिंग की 2027 वार्षिक ट्यूशन fees और 30 6 महीने का single OSHC खर्च कितना है?",
+            "confidence": 0.9956,
+            "wer": 0.2353,
+            "cer": 0.1494,
+            "word_edits": 4,
+            "ref_words": 17,
+            "char_edits": 13,
+            "ref_chars": 87,
+            "matched_domain_terms": [
+              "OSHC",
+              "2027"
+            ],
+            "domain_terms_matched": 2,
+            "domain_terms_total": 2,
+            "post_asr_retrieved_doc_ids": [
+              "pcu-06-tuition-fees-2027",
+              "pcu-03-bachelor-nursing-ahpra",
+              "pcu-02-msc-data-science-ai",
+              "pcu-05-mba-global-business",
+              "pcu-11-application-deadlines-2027"
+            ],
+            "post_asr_recall_at_5": 1.0,
+            "post_asr_hit_at_5": 1.0,
+            "post_asr_mrr": 1.0
+          },
+          "with_keyterms": {
+            "status": "ok",
+            "error": null,
+            "latency_ms": 934.704,
+            "transcript": "Bachelor of नर्सिंग की 2027 वार्षिक ट्यूशन fees और 30 6 महीने का single OSHC खर्च कितना है?",
+            "confidence": 0.9956,
+            "wer": 0.2353,
+            "cer": 0.1494,
+            "word_edits": 4,
+            "ref_words": 17,
+            "char_edits": 13,
+            "ref_chars": 87,
+            "matched_domain_terms": [
+              "OSHC",
+              "2027"
+            ],
+            "domain_terms_matched": 2,
+            "domain_terms_total": 2,
+            "post_asr_retrieved_doc_ids": [
+              "pcu-06-tuition-fees-2027",
+              "pcu-03-bachelor-nursing-ahpra",
+              "pcu-02-msc-data-science-ai",
+              "pcu-05-mba-global-business",
+              "pcu-11-application-deadlines-2027"
+            ],
+            "post_asr_recall_at_5": 1.0,
+            "post_asr_hit_at_5": 1.0,
+            "post_asr_mrr": 1.0
+          }
+        },
+        {
+          "id": "q070",
+          "language": "hi",
+          "category": "admissions",
+          "query": "भारतीय छात्रों के लिए 6 से अधिक cleared backlogs होने पर WAM और मास्टर्स प्रवेश पर क्या असर पड़ता है?",
+          "audio_cache_file": "q070_ff713b8205dd.wav",
+          "audio_from_cache": true,
+          "audio_bytes": 289964,
+          "expected_doc_ids": [
+            "pcu-09-indian-grading-conversion"
+          ],
+          "expected_domain_terms": [
+            "WAM"
+          ],
+          "clean_retrieval": {
+            "retrieved_doc_ids": [
+              "pcu-09-indian-grading-conversion",
+              "pcu-16-faq-bilingual-glossary",
+              "pcu-08-scholarships-merit-2027",
+              "pcu-09-indian-grading-conversion",
+              "pcu-10-english-proficiency-2027"
+            ],
+            "recall_at_5": 1.0,
+            "hit_at_5": 1.0,
+            "mrr": 1.0
+          },
+          "with_keyterms": {
+            "status": "ok",
+            "error": null,
+            "latency_ms": 1754.791,
+            "transcript": "भारतीय छात्रों के लिए 6 से अधिक क्लियर्ड बैकलॉग होने पर WAM और मास्टर्स प्रवेश पर क्या असर पड़ता है?",
+            "confidence": 0.9997,
+            "wer": 0.1,
+            "cer": 0.16,
+            "word_edits": 2,
+            "ref_words": 20,
+            "char_edits": 16,
+            "ref_chars": 100,
+            "matched_domain_terms": [
+              "WAM"
+            ],
+            "domain_terms_matched": 1,
+            "domain_terms_total": 1,
+            "post_asr_retrieved_doc_ids": [
+              "pcu-16-faq-bilingual-glossary",
+              "pcu-09-indian-grading-conversion",
+              "pcu-08-scholarships-merit-2027",
+              "pcu-09-indian-grading-conversion",
+              "pcu-10-english-proficiency-2027"
+            ],
+            "post_asr_recall_at_5": 1.0,
+            "post_asr_hit_at_5": 1.0,
+            "post_asr_mrr": 0.5
+          },
+          "without_keyterms": {
+            "status": "ok",
+            "error": null,
+            "latency_ms": 1103.009,
+            "transcript": "भारतीय छात्रों के लिए 6 से अधिक क्लियर्ड बैकलॉग होने पर WAM और मास्टर्स प्रवेश पर क्या असर पड़ता है?",
+            "confidence": 0.9997,
+            "wer": 0.1,
+            "cer": 0.16,
+            "word_edits": 2,
+            "ref_words": 20,
+            "char_edits": 16,
+            "ref_chars": 100,
+            "matched_domain_terms": [
+              "WAM"
+            ],
+            "domain_terms_matched": 1,
+            "domain_terms_total": 1,
+            "post_asr_retrieved_doc_ids": [
+              "pcu-16-faq-bilingual-glossary",
+              "pcu-09-indian-grading-conversion",
+              "pcu-08-scholarships-merit-2027",
+              "pcu-09-indian-grading-conversion",
+              "pcu-10-english-proficiency-2027"
+            ],
+            "post_asr_recall_at_5": 1.0,
+            "post_asr_hit_at_5": 1.0,
+            "post_asr_mrr": 0.5
+          }
+        },
+        {
+          "id": "q071",
+          "language": "hi",
+          "category": "scholarships",
+          "query": "2027 में 30%, 20% और 10% Pacific Crest Merit Scholarship पाने के लिए कितना WAM प्रतिशत आवश्यक है?",
+          "audio_cache_file": "q071_9aa236ad9a80.wav",
+          "audio_from_cache": true,
+          "audio_bytes": 382124,
+          "expected_doc_ids": [
+            "pcu-08-scholarships-merit-2027"
+          ],
+          "expected_domain_terms": [
+            "WAM",
+            "2027"
+          ],
+          "clean_retrieval": {
+            "retrieved_doc_ids": [
+              "pcu-08-scholarships-merit-2027",
+              "pcu-09-indian-grading-conversion",
+              "pcu-02-msc-data-science-ai",
+              "pcu-16-faq-bilingual-glossary",
+              "pcu-08-scholarships-merit-2027"
+            ],
+            "recall_at_5": 1.0,
+            "hit_at_5": 1.0,
+            "mrr": 1.0
+          },
+          "without_keyterms": {
+            "status": "ok",
+            "error": null,
+            "latency_ms": 625.827,
+            "transcript": "2027 में, 30%, 20% और 10% pacific crest merit स्कॉलरशिप पाने के लिए कितना WAM % आवश्यक है?",
+            "confidence": 0.978,
+            "wer": 0.1111,
+            "cer": 0.2065,
+            "word_edits": 2,
+            "ref_words": 18,
+            "char_edits": 19,
+            "ref_chars": 92,
+            "matched_domain_terms": [
+              "WAM",
+              "2027"
+            ],
+            "domain_terms_matched": 2,
+            "domain_terms_total": 2,
+            "post_asr_retrieved_doc_ids": [
+              "pcu-08-scholarships-merit-2027",
+              "pcu-09-indian-grading-conversion",
+              "pcu-01-overview-campuses",
+              "pcu-16-faq-bilingual-glossary",
+              "pcu-02-msc-data-science-ai"
+            ],
+            "post_asr_recall_at_5": 1.0,
+            "post_asr_hit_at_5": 1.0,
+            "post_asr_mrr": 1.0
+          },
+          "with_keyterms": {
+            "status": "ok",
+            "error": null,
+            "latency_ms": 605.702,
+            "transcript": "2027 में, 30%, 20% और 10% Pacific Crest Merit Scholarship पाने के लिए कितना WAM आवश्यक है?",
+            "confidence": 0.9883,
+            "wer": 0.0556,
+            "cer": 0.087,
+            "word_edits": 1,
+            "ref_words": 18,
+            "char_edits": 8,
+            "ref_chars": 92,
+            "matched_domain_terms": [
+              "WAM",
+              "2027"
+            ],
+            "domain_terms_matched": 2,
+            "domain_terms_total": 2,
+            "post_asr_retrieved_doc_ids": [
+              "pcu-08-scholarships-merit-2027",
+              "pcu-02-msc-data-science-ai",
+              "pcu-09-indian-grading-conversion",
+              "pcu-08-scholarships-merit-2027",
+              "pcu-16-faq-bilingual-glossary"
+            ],
+            "post_asr_recall_at_5": 1.0,
+            "post_asr_hit_at_5": 1.0,
+            "post_asr_mrr": 1.0
+          }
+        },
+        {
+          "id": "q077",
+          "language": "hi",
+          "category": "visa",
+          "query": "Subclass 485 Post-Study Work वीज़ा के लिए Geelong कैंपस में पढ़ाई करने पर कितना अतिरिक्त समय मिल सकता है?",
+          "audio_cache_file": "q077_453f613aac8c.wav",
+          "audio_from_cache": true,
+          "audio_bytes": 302764,
+          "expected_doc_ids": [
+            "pcu-13-post-study-work-485-overview"
+          ],
+          "expected_domain_terms": [
+            "Subclass 485"
+          ],
+          "clean_retrieval": {
+            "retrieved_doc_ids": [
+              "pcu-13-post-study-work-485-overview",
+              "pcu-16-faq-bilingual-glossary",
+              "pcu-15-part-time-work-internships",
+              "pcu-06-tuition-fees-2027",
+              "pcu-13-post-study-work-485-overview"
+            ],
+            "recall_at_5": 1.0,
+            "hit_at_5": 1.0,
+            "mrr": 1.0
+          },
+          "with_keyterms": {
+            "status": "ok",
+            "error": null,
+            "latency_ms": 1060.931,
+            "transcript": "सबकलास 405: post study work विज़ा के लिए जिलोंग campus में पढ़ाई करने पर कितना अतिरिक्त समय मिल सकता है?",
+            "confidence": 0.9971,
+            "wer": 0.25,
+            "cer": 0.2212,
+            "word_edits": 5,
+            "ref_words": 20,
+            "char_edits": 23,
+            "ref_chars": 104,
+            "matched_domain_terms": [],
+            "domain_terms_matched": 0,
+            "domain_terms_total": 1,
+            "post_asr_retrieved_doc_ids": [
+              "pcu-13-post-study-work-485-overview",
+              "pcu-15-part-time-work-internships",
+              "pcu-16-faq-bilingual-glossary",
+              "pcu-08-scholarships-merit-2027",
+              "pcu-13-post-study-work-485-overview"
+            ],
+            "post_asr_recall_at_5": 1.0,
+            "post_asr_hit_at_5": 1.0,
+            "post_asr_mrr": 1.0
+          },
+          "without_keyterms": {
+            "status": "ok",
+            "error": null,
+            "latency_ms": 693.993,
+            "transcript": "सबकलास 405: post study work विज़ा के लिए जिलोंग campus में पढ़ाई करने पर कितना अतिरिक्त समय मिल सकता है?",
+            "confidence": 0.9971,
+            "wer": 0.25,
+            "cer": 0.2212,
+            "word_edits": 5,
+            "ref_words": 20,
+            "char_edits": 23,
+            "ref_chars": 104,
+            "matched_domain_terms": [],
+            "domain_terms_matched": 0,
+            "domain_terms_total": 1,
+            "post_asr_retrieved_doc_ids": [
+              "pcu-13-post-study-work-485-overview",
+              "pcu-15-part-time-work-internships",
+              "pcu-16-faq-bilingual-glossary",
+              "pcu-08-scholarships-merit-2027",
+              "pcu-13-post-study-work-485-overview"
+            ],
+            "post_asr_recall_at_5": 1.0,
+            "post_asr_hit_at_5": 1.0,
+            "post_asr_mrr": 1.0
+          }
+        },
+        {
+          "id": "q079",
+          "language": "hi",
+          "category": "cross_doc",
+          "query": "अगर मुंबई यूनिवर्सिटी (Tier-2) से किसी छात्र का 8.2 CGPA है, तो उसका PCU WAM कितना बनेगा और उसे MSc Data Science में कितनी मेरिट स्कॉलरशिप मिलेगी?",
+          "audio_cache_file": "q079_82e068fdabec.wav",
+          "audio_from_cache": true,
+          "audio_bytes": 464044,
+          "expected_doc_ids": [
+            "pcu-09-indian-grading-conversion",
+            "pcu-08-scholarships-merit-2027",
+            "pcu-02-msc-data-science-ai"
+          ],
+          "expected_domain_terms": [
+            "CGPA",
+            "WAM",
+            "PCU"
+          ],
+          "clean_retrieval": {
+            "retrieved_doc_ids": [
+              "pcu-09-indian-grading-conversion",
+              "pcu-02-msc-data-science-ai",
+              "pcu-16-faq-bilingual-glossary",
+              "pcu-08-scholarships-merit-2027",
+              "pcu-13-post-study-work-485-overview"
+            ],
+            "recall_at_5": 1.0,
+            "hit_at_5": 1.0,
+            "mrr": 1.0
+          },
+          "without_keyterms": {
+            "status": "ok",
+            "error": null,
+            "latency_ms": 899.063,
+            "transcript": "अगर Mumbai university, tier 2 से किसी छात्र का 8Q2 CGPA है, तो उसका PCUWAM कितना बनेगा, और उसे MSC data science में कितनी merit scholarship मिलेगी?",
+            "confidence": 0.9967,
+            "wer": 0.25,
+            "cer": 0.2465,
+            "word_edits": 7,
+            "ref_words": 28,
+            "char_edits": 35,
+            "ref_chars": 142,
+            "matched_domain_terms": [
+              "CGPA"
+            ],
+            "domain_terms_matched": 1,
+            "domain_terms_total": 3,
+            "post_asr_retrieved_doc_ids": [
+              "pcu-09-indian-grading-conversion",
+              "pcu-08-scholarships-merit-2027",
+              "pcu-02-msc-data-science-ai",
+              "pcu-16-faq-bilingual-glossary",
+              "pcu-09-indian-grading-conversion"
+            ],
+            "post_asr_recall_at_5": 1.0,
+            "post_asr_hit_at_5": 1.0,
+            "post_asr_mrr": 1.0
+          },
+          "with_keyterms": {
+            "status": "ok",
+            "error": null,
+            "latency_ms": 691.35,
+            "transcript": "अगर Mumbai university, tier 2 से किसी छात्र का 82CGPA है, तो उसका PCU WAM कितना बनेगा, और उसे MSC data science में कितनी merit scholarship मिलेगी?",
+            "confidence": 0.9964,
+            "wer": 0.2143,
+            "cer": 0.2465,
+            "word_edits": 6,
+            "ref_words": 28,
+            "char_edits": 35,
+            "ref_chars": 142,
+            "matched_domain_terms": [
+              "WAM",
+              "PCU"
+            ],
+            "domain_terms_matched": 2,
+            "domain_terms_total": 3,
+            "post_asr_retrieved_doc_ids": [
+              "pcu-09-indian-grading-conversion",
+              "pcu-08-scholarships-merit-2027",
+              "pcu-02-msc-data-science-ai",
+              "pcu-16-faq-bilingual-glossary",
+              "pcu-09-indian-grading-conversion"
+            ],
+            "post_asr_recall_at_5": 1.0,
+            "post_asr_hit_at_5": 1.0,
+            "post_asr_mrr": 1.0
+          }
+        },
+        {
+          "id": "q086",
+          "language": "hinglish",
+          "category": "tuition",
+          "query": "MBA Global Business ki 2027 annual tuition fees AUD aur INR mein kitni hai, aur 24-month Single OSHC kitna lagega?",
+          "audio_cache_file": "q086_361f44a00041.wav",
+          "audio_from_cache": true,
+          "audio_bytes": 412844,
+          "expected_doc_ids": [
+            "pcu-06-tuition-fees-2027",
+            "pcu-05-mba-global-business"
+          ],
+          "expected_domain_terms": [
+            "AUD",
+            "OSHC",
+            "2027"
+          ],
+          "clean_retrieval": {
+            "retrieved_doc_ids": [
+              "pcu-06-tuition-fees-2027",
+              "pcu-05-mba-global-business",
+              "pcu-02-msc-data-science-ai",
+              "pcu-03-bachelor-nursing-ahpra",
+              "pcu-11-application-deadlines-2027"
+            ],
+            "recall_at_5": 1.0,
+            "hit_at_5": 1.0,
+            "mrr": 1.0
+          },
+          "with_keyterms": {
+            "status": "ok",
+            "error": null,
+            "latency_ms": 1326.346,
+            "transcript": "MBA global business की '2 thousand 27 annual tuition fees AUD और INR में कितनी है, और twenty four month single OSHC कितना लगेगा?",
+            "confidence": 0.9919,
+            "wer": 0.619,
+            "cer": 0.4464,
+            "word_edits": 13,
+            "ref_words": 21,
+            "char_edits": 50,
+            "ref_chars": 112,
+            "matched_domain_terms": [
+              "AUD",
+              "OSHC"
+            ],
+            "domain_terms_matched": 2,
+            "domain_terms_total": 3,
+            "post_asr_retrieved_doc_ids": [
+              "pcu-05-mba-global-business",
+              "pcu-06-tuition-fees-2027",
+              "pcu-02-msc-data-science-ai",
+              "pcu-03-bachelor-nursing-ahpra",
+              "pcu-11-application-deadlines-2027"
+            ],
+            "post_asr_recall_at_5": 1.0,
+            "post_asr_hit_at_5": 1.0,
+            "post_asr_mrr": 1.0
+          },
+          "without_keyterms": {
+            "status": "ok",
+            "error": null,
+            "latency_ms": 979.176,
+            "transcript": "MBA global business की '2 thousand 27 annual tuition fees AUD और INR में कितनी है, और twenty four month single OSHC कितना लगेगा?",
+            "confidence": 0.9885,
+            "wer": 0.619,
+            "cer": 0.4464,
+            "word_edits": 13,
+            "ref_words": 21,
+            "char_edits": 50,
+            "ref_chars": 112,
+            "matched_domain_terms": [
+              "AUD",
+              "OSHC"
+            ],
+            "domain_terms_matched": 2,
+            "domain_terms_total": 3,
+            "post_asr_retrieved_doc_ids": [
+              "pcu-05-mba-global-business",
+              "pcu-06-tuition-fees-2027",
+              "pcu-02-msc-data-science-ai",
+              "pcu-03-bachelor-nursing-ahpra",
+              "pcu-11-application-deadlines-2027"
+            ],
+            "post_asr_recall_at_5": 1.0,
+            "post_asr_hit_at_5": 1.0,
+            "post_asr_mrr": 1.0
+          }
+        },
+        {
+          "id": "q093",
+          "language": "hinglish",
+          "category": "scholarships",
+          "query": "30% Merit Excellence scholarship paane ke liye kitna WAM chahiye aur har saal renew karne ke liye minimum kitna WAM maintain karna hoga?",
+          "audio_cache_file": "q093_366cc336b876.wav",
+          "audio_from_cache": true,
+          "audio_bytes": 343724,
+          "expected_doc_ids": [
+            "pcu-08-scholarships-merit-2027"
+          ],
+          "expected_domain_terms": [
+            "WAM"
+          ],
+          "clean_retrieval": {
+            "retrieved_doc_ids": [
+              "pcu-08-scholarships-merit-2027",
+              "pcu-09-indian-grading-conversion",
+              "pcu-16-faq-bilingual-glossary",
+              "pcu-04-master-cybersecurity-it",
+              "pcu-02-msc-data-science-ai"
+            ],
+            "recall_at_5": 1.0,
+            "hit_at_5": 1.0,
+            "mrr": 1.0
+          },
+          "without_keyterms": {
+            "status": "ok",
+            "error": null,
+            "latency_ms": 675.505,
+            "transcript": "30% merit excellence scholarship पाने के लिए कितना WAM चाहिए, और हर साल renew करने के लिए minimum कितना WAM maintain करना होगा?",
+            "confidence": 0.9966,
+            "wer": 0.6087,
+            "cer": 0.4328,
+            "word_edits": 14,
+            "ref_words": 23,
+            "char_edits": 58,
+            "ref_chars": 134,
+            "matched_domain_terms": [
+              "WAM"
+            ],
+            "domain_terms_matched": 1,
+            "domain_terms_total": 1,
+            "post_asr_retrieved_doc_ids": [
+              "pcu-08-scholarships-merit-2027",
+              "pcu-09-indian-grading-conversion",
+              "pcu-16-faq-bilingual-glossary",
+              "pcu-02-msc-data-science-ai",
+              "pcu-04-master-cybersecurity-it"
+            ],
+            "post_asr_recall_at_5": 1.0,
+            "post_asr_hit_at_5": 1.0,
+            "post_asr_mrr": 1.0
+          },
+          "with_keyterms": {
+            "status": "ok",
+            "error": null,
+            "latency_ms": 813.087,
+            "transcript": "30% merit excellence scholarship पाने के लिए कितना WAM चाहिए, और हर साल renew करने के लिए minimum कितना WAM maintain करना होगा?",
+            "confidence": 0.9995,
+            "wer": 0.6087,
+            "cer": 0.4328,
+            "word_edits": 14,
+            "ref_words": 23,
+            "char_edits": 58,
+            "ref_chars": 134,
+            "matched_domain_terms": [
+              "WAM"
+            ],
+            "domain_terms_matched": 1,
+            "domain_terms_total": 1,
+            "post_asr_retrieved_doc_ids": [
+              "pcu-08-scholarships-merit-2027",
+              "pcu-09-indian-grading-conversion",
+              "pcu-16-faq-bilingual-glossary",
+              "pcu-02-msc-data-science-ai",
+              "pcu-04-master-cybersecurity-it"
+            ],
+            "post_asr_recall_at_5": 1.0,
+            "post_asr_hit_at_5": 1.0,
+            "post_asr_mrr": 1.0
+          }
+        },
+        {
+          "id": "q095",
+          "language": "hinglish",
+          "category": "visa",
+          "query": "Agar main 1.5 saal wala Cybersecurity RPL track choose karun toh Subclass 485 Post-Study Work visa ke 92-week rule pe kya farak padega?",
+          "audio_cache_file": "q095_7cba3f25ba96.wav",
+          "audio_from_cache": true,
+          "audio_bytes": 394924,
+          "expected_doc_ids": [
+            "pcu-13-post-study-work-485-overview",
+            "pcu-04-master-cybersecurity-it"
+          ],
+          "expected_domain_terms": [
+            "Subclass 485"
+          ],
+          "clean_retrieval": {
+            "retrieved_doc_ids": [
+              "pcu-13-post-study-work-485-overview",
+              "pcu-16-faq-bilingual-glossary",
+              "pcu-04-master-cybersecurity-it",
+              "pcu-06-tuition-fees-2027",
+              "pcu-15-part-time-work-internships"
+            ],
+            "recall_at_5": 1.0,
+            "hit_at_5": 1.0,
+            "mrr": 1.0
+          },
+          "with_keyterms": {
+            "status": "ok",
+            "error": null,
+            "latency_ms": 631.236,
+            "transcript": "अगर मैं ₹one 105 साल वाला cybersecurity RPL track चूज़ करूं, तो सबकलास 485 post study work visa के two week rule पर क्या फ़र्क़ पड़ेगा?",
+            "confidence": 0.9883,
+            "wer": 0.64,
+            "cer": 0.4776,
+            "word_edits": 16,
+            "ref_words": 25,
+            "char_edits": 64,
+            "ref_chars": 134,
+            "matched_domain_terms": [],
+            "domain_terms_matched": 0,
+            "domain_terms_total": 1,
+            "post_asr_retrieved_doc_ids": [
+              "pcu-13-post-study-work-485-overview",
+              "pcu-04-master-cybersecurity-it",
+              "pcu-15-part-time-work-internships",
+              "pcu-16-faq-bilingual-glossary",
+              "pcu-06-tuition-fees-2027"
+            ],
+            "post_asr_recall_at_5": 1.0,
+            "post_asr_hit_at_5": 1.0,
+            "post_asr_mrr": 1.0
+          },
+          "without_keyterms": {
+            "status": "ok",
+            "error": null,
+            "latency_ms": 753.603,
+            "transcript": "अगर मैं 1.5 साल वाला cybersecurity RPL track चूज़ करूं, तो सबकलास 185 post study work visa के two week rule पर क्या फ़र्क़ पड़ेगा?",
+            "confidence": 0.9885,
+            "wer": 0.6,
+            "cer": 0.4627,
+            "word_edits": 15,
+            "ref_words": 25,
+            "char_edits": 62,
+            "ref_chars": 134,
+            "matched_domain_terms": [],
+            "domain_terms_matched": 0,
+            "domain_terms_total": 1,
+            "post_asr_retrieved_doc_ids": [
+              "pcu-13-post-study-work-485-overview",
+              "pcu-04-master-cybersecurity-it",
+              "pcu-15-part-time-work-internships",
+              "pcu-06-tuition-fees-2027",
+              "pcu-04-master-cybersecurity-it"
+            ],
+            "post_asr_recall_at_5": 1.0,
+            "post_asr_hit_at_5": 1.0,
+            "post_asr_mrr": 1.0
+          }
+        },
+        {
+          "id": "q096",
+          "language": "hinglish",
+          "category": "cross_doc",
+          "query": "Monash nahi, PCU mein MSc Data Science ki 2027 fees aur Mumbai University 7.8 CGPA pe scholarship kitni milegi?",
+          "audio_cache_file": "q096_b37d676903f7.wav",
+          "audio_from_cache": true,
+          "audio_bytes": 384684,
+          "expected_doc_ids": [
+            "pcu-02-msc-data-science-ai",
+            "pcu-06-tuition-fees-2027",
+            "pcu-09-indian-grading-conversion",
+            "pcu-08-scholarships-merit-2027"
+          ],
+          "expected_domain_terms": [
+            "CGPA",
+            "PCU",
+            "2027"
+          ],
+          "clean_retrieval": {
+            "retrieved_doc_ids": [
+              "pcu-09-indian-grading-conversion",
+              "pcu-02-msc-data-science-ai",
+              "pcu-08-scholarships-merit-2027",
+              "pcu-16-faq-bilingual-glossary",
+              "pcu-06-tuition-fees-2027"
+            ],
+            "recall_at_5": 1.0,
+            "hit_at_5": 1.0,
+            "mrr": 1.0
+          },
+          "without_keyterms": {
+            "status": "ok",
+            "error": null,
+            "latency_ms": 977.751,
+            "transcript": "मोनाश नहीं, PCU में MSC data science की 2,027 fees और Mumbai university, 78 सीजीपीए पर scholarship कितनी मिलेगी?",
+            "confidence": 0.9771,
+            "wer": 0.5263,
+            "cer": 0.367,
+            "word_edits": 10,
+            "ref_words": 19,
+            "char_edits": 40,
+            "ref_chars": 109,
+            "matched_domain_terms": [
+              "PCU"
+            ],
+            "domain_terms_matched": 1,
+            "domain_terms_total": 3,
+            "post_asr_retrieved_doc_ids": [
+              "pcu-02-msc-data-science-ai",
+              "pcu-09-indian-grading-conversion",
+              "pcu-08-scholarships-merit-2027",
+              "pcu-06-tuition-fees-2027",
+              "pcu-11-application-deadlines-2027"
+            ],
+            "post_asr_recall_at_5": 1.0,
+            "post_asr_hit_at_5": 1.0,
+            "post_asr_mrr": 1.0
+          },
+          "with_keyterms": {
+            "status": "ok",
+            "error": null,
+            "latency_ms": 899.82,
+            "transcript": "मोनाश नहीं, PCU में MSC data science की 2,027 fees और Mumbai university, 78 सीजीपीए पर scholarship कितनी मिलेगी?",
+            "confidence": 0.9811,
+            "wer": 0.5263,
+            "cer": 0.367,
+            "word_edits": 10,
+            "ref_words": 19,
+            "char_edits": 40,
+            "ref_chars": 109,
+            "matched_domain_terms": [
+              "PCU"
+            ],
+            "domain_terms_matched": 1,
+            "domain_terms_total": 3,
+            "post_asr_retrieved_doc_ids": [
+              "pcu-02-msc-data-science-ai",
+              "pcu-09-indian-grading-conversion",
+              "pcu-08-scholarships-merit-2027",
+              "pcu-06-tuition-fees-2027",
+              "pcu-11-application-deadlines-2027"
+            ],
+            "post_asr_recall_at_5": 1.0,
+            "post_asr_hit_at_5": 1.0,
+            "post_asr_mrr": 1.0
+          }
+        }
+      ]
     }
-  ],
-  "configurations": [
-    {
-      "id": "livekit__deepgram-nova-3-multi__elevenlabs-flash-v2.5",
-      "label": "LiveKit Agents \u00b7 Deepgram Nova-3 Multi \u00b7 ElevenLabs Flash v2.5",
-      "orchestration": "livekit",
-      "orchestration_label": "LiveKit Agents",
-      "asr": "deepgram-nova-3-multi",
-      "asr_label": "Deepgram Nova-3 Multi",
-      "tts": "elevenlabs-flash-v2.5",
-      "tts_model": "eleven_flash_v2_5",
-      "tts_label": "ElevenLabs Flash v2.5",
-      "provider_stack": {
-        "stt": "deepgram-nova-3-multi",
-        "llm": "gemini-flash",
+  },
+  "unit_economics": {
+    "kind": "published_vendor_pricing_math_only",
+    "note": "Published vendor pricing math computed via rag_core.telemetry.estimate_cost_per_minute_usd; contains no measured or extrapolated latency numbers.",
+    "assumptions": {
+      "turns_per_minute": 3.0,
+      "avg_input_tokens_per_turn": 1200,
+      "avg_output_tokens_per_turn": 120,
+      "avg_tts_chars_per_turn": 320,
+      "pricing_source": "rag_core.telemetry.DEFAULT_PRICING"
+    },
+    "configurations": [
+      {
+        "id": "nova-3-multi__elevenlabs-flash-v2.5",
+        "label": "Deepgram Nova-3 Multi · Gemini Flash · ElevenLabs Flash v2.5",
+        "asr": "deepgram-nova-3-multi",
+        "asr_label": "Deepgram Nova-3 Multi",
         "tts": "elevenlabs-flash-v2.5",
-        "runtime": "livekit-cloud"
+        "tts_model": "eleven_flash_v2_5",
+        "tts_label": "ElevenLabs Flash v2.5",
+        "runtimes": [
+          "livekit-cloud",
+          "pipecat-cloud"
+        ],
+        "provider_stack": {
+          "stt": "deepgram-nova-3-multi",
+          "llm": "gemini-flash",
+          "tts": "elevenlabs-flash-v2.5",
+          "runtime": "livekit-cloud"
+        },
+        "cost_per_minute_usd": 0.087704,
+        "monthly_1000_min_usd": 87.7,
+        "monthly_10000_min_usd": 877.04,
+        "cost_breakdown_per_minute_usd": {
+          "stt": 0.0052,
+          "llm": 0.000504,
+          "tts": 0.072,
+          "runtime": 0.01,
+          "total": 0.087704
+        },
+        "measured_latency": null
       },
-      "latency_p50_ms": {
-        "eot_ms": 195.0,
-        "asr_ms": 135.0,
-        "rag_ms": 0.174,
-        "llm_ttft_ms": 230.0,
-        "tts_ttfb_ms": 155.0,
-        "e2e_ms": 715.207
+      {
+        "id": "nova-3-multi__elevenlabs-turbo-v2.5",
+        "label": "Deepgram Nova-3 Multi · Gemini Flash · ElevenLabs Turbo v2.5",
+        "asr": "deepgram-nova-3-multi",
+        "asr_label": "Deepgram Nova-3 Multi",
+        "tts": "elevenlabs-turbo-v2.5",
+        "tts_model": "eleven_turbo_v2_5",
+        "tts_label": "ElevenLabs Turbo v2.5",
+        "runtimes": [
+          "livekit-cloud",
+          "pipecat-cloud"
+        ],
+        "provider_stack": {
+          "stt": "deepgram-nova-3-multi",
+          "llm": "gemini-flash",
+          "tts": "elevenlabs-turbo-v2.5",
+          "runtime": "livekit-cloud"
+        },
+        "cost_per_minute_usd": 0.087704,
+        "monthly_1000_min_usd": 87.7,
+        "monthly_10000_min_usd": 877.04,
+        "cost_breakdown_per_minute_usd": {
+          "stt": 0.0052,
+          "llm": 0.000504,
+          "tts": 0.072,
+          "runtime": 0.01,
+          "total": 0.087704
+        },
+        "measured_latency": null
       },
-      "latency_p95_ms": {
-        "eot_ms": 230.0,
-        "asr_ms": 161.6,
-        "rag_ms": 0.206,
-        "llm_ttft_ms": 279.0,
-        "tts_ttfb_ms": 186.4,
-        "e2e_ms": 857.16
+      {
+        "id": "nova-3-multi__elevenlabs-v4-turbo",
+        "label": "Deepgram Nova-3 Multi · Gemini Flash · ElevenLabs v4 Turbo",
+        "asr": "deepgram-nova-3-multi",
+        "asr_label": "Deepgram Nova-3 Multi",
+        "tts": "elevenlabs-v4-turbo",
+        "tts_model": "eleven_v4_turbo",
+        "tts_label": "ElevenLabs v4 Turbo",
+        "runtimes": [
+          "livekit-cloud",
+          "pipecat-cloud"
+        ],
+        "provider_stack": {
+          "stt": "deepgram-nova-3-multi",
+          "llm": "gemini-flash",
+          "tts": "elevenlabs-v4-turbo",
+          "runtime": "livekit-cloud"
+        },
+        "cost_per_minute_usd": 0.087704,
+        "monthly_1000_min_usd": 87.7,
+        "monthly_10000_min_usd": 877.04,
+        "cost_breakdown_per_minute_usd": {
+          "stt": 0.0052,
+          "llm": 0.000504,
+          "tts": 0.072,
+          "runtime": 0.01,
+          "total": 0.087704
+        },
+        "measured_latency": null
       },
-      "cost_per_minute_usd": 0.087704,
-      "cost_breakdown_per_minute_usd": {
-        "stt": 0.0052,
-        "llm": 0.000504,
-        "tts": 0.072,
-        "runtime": 0.01,
-        "total": 0.087704
-      },
-      "samples_count": 5,
-      "data_source": "offline"
-    },
-    {
-      "id": "livekit__deepgram-nova-3-multi__elevenlabs-v4",
-      "label": "LiveKit Agents \u00b7 Deepgram Nova-3 Multi \u00b7 ElevenLabs v4",
-      "orchestration": "livekit",
-      "orchestration_label": "LiveKit Agents",
-      "asr": "deepgram-nova-3-multi",
-      "asr_label": "Deepgram Nova-3 Multi",
-      "tts": "elevenlabs-v4",
-      "tts_model": "eleven_v4",
-      "tts_label": "ElevenLabs v4",
-      "provider_stack": {
-        "stt": "deepgram-nova-3-multi",
-        "llm": "gemini-flash",
+      {
+        "id": "nova-3-multi__elevenlabs-v4",
+        "label": "Deepgram Nova-3 Multi · Gemini Flash · ElevenLabs v4",
+        "asr": "deepgram-nova-3-multi",
+        "asr_label": "Deepgram Nova-3 Multi",
         "tts": "elevenlabs-v4",
-        "runtime": "livekit-cloud"
+        "tts_model": "eleven_v4",
+        "tts_label": "ElevenLabs v4",
+        "runtimes": [
+          "livekit-cloud",
+          "pipecat-cloud"
+        ],
+        "provider_stack": {
+          "stt": "deepgram-nova-3-multi",
+          "llm": "gemini-flash",
+          "tts": "elevenlabs-v4",
+          "runtime": "livekit-cloud"
+        },
+        "cost_per_minute_usd": 0.111704,
+        "monthly_1000_min_usd": 111.7,
+        "monthly_10000_min_usd": 1117.04,
+        "cost_breakdown_per_minute_usd": {
+          "stt": 0.0052,
+          "llm": 0.000504,
+          "tts": 0.096,
+          "runtime": 0.01,
+          "total": 0.111704
+        },
+        "measured_latency": null
       },
-      "latency_p50_ms": {
-        "eot_ms": 195.0,
-        "asr_ms": 135.0,
-        "rag_ms": 0.174,
-        "llm_ttft_ms": 230.0,
-        "tts_ttfb_ms": 242.0,
-        "e2e_ms": 802.207
-      },
-      "latency_p95_ms": {
-        "eot_ms": 230.0,
-        "asr_ms": 161.6,
-        "rag_ms": 0.206,
-        "llm_ttft_ms": 279.0,
-        "tts_ttfb_ms": 292.0,
-        "e2e_ms": 962.76
-      },
-      "cost_per_minute_usd": 0.111704,
-      "cost_breakdown_per_minute_usd": {
-        "stt": 0.0052,
-        "llm": 0.000504,
-        "tts": 0.096,
-        "runtime": 0.01,
-        "total": 0.111704
-      },
-      "samples_count": 5,
-      "data_source": "offline"
-    },
-    {
-      "id": "livekit__deepgram-flux-multi__elevenlabs-flash-v2.5",
-      "label": "LiveKit Agents \u00b7 Deepgram Flux Multi \u00b7 ElevenLabs Flash v2.5",
-      "orchestration": "livekit",
-      "orchestration_label": "LiveKit Agents",
-      "asr": "deepgram-flux-multi",
-      "asr_label": "Deepgram Flux Multi",
-      "tts": "elevenlabs-flash-v2.5",
-      "tts_model": "eleven_flash_v2_5",
-      "tts_label": "ElevenLabs Flash v2.5",
-      "provider_stack": {
-        "stt": "deepgram-flux-multi",
-        "llm": "gemini-flash",
+      {
+        "id": "flux-multi__elevenlabs-flash-v2.5",
+        "label": "Deepgram Flux Multi · Gemini Flash · ElevenLabs Flash v2.5",
+        "asr": "deepgram-flux-multi",
+        "asr_label": "Deepgram Flux Multi",
         "tts": "elevenlabs-flash-v2.5",
-        "runtime": "livekit-cloud"
+        "tts_model": "eleven_flash_v2_5",
+        "tts_label": "ElevenLabs Flash v2.5",
+        "runtimes": [
+          "livekit-cloud",
+          "pipecat-cloud"
+        ],
+        "provider_stack": {
+          "stt": "deepgram-flux-multi",
+          "llm": "gemini-flash",
+          "tts": "elevenlabs-flash-v2.5",
+          "runtime": "livekit-cloud"
+        },
+        "cost_per_minute_usd": 0.089004,
+        "monthly_1000_min_usd": 89.0,
+        "monthly_10000_min_usd": 890.04,
+        "cost_breakdown_per_minute_usd": {
+          "stt": 0.0065,
+          "llm": 0.000504,
+          "tts": 0.072,
+          "runtime": 0.01,
+          "total": 0.089004
+        },
+        "measured_latency": null
       },
-      "latency_p50_ms": {
-        "eot_ms": 140.0,
-        "asr_ms": 122.0,
-        "rag_ms": 0.174,
-        "llm_ttft_ms": 230.0,
-        "tts_ttfb_ms": 155.0,
-        "e2e_ms": 647.207
+      {
+        "id": "flux-multi__elevenlabs-turbo-v2.5",
+        "label": "Deepgram Flux Multi · Gemini Flash · ElevenLabs Turbo v2.5",
+        "asr": "deepgram-flux-multi",
+        "asr_label": "Deepgram Flux Multi",
+        "tts": "elevenlabs-turbo-v2.5",
+        "tts_model": "eleven_turbo_v2_5",
+        "tts_label": "ElevenLabs Turbo v2.5",
+        "runtimes": [
+          "livekit-cloud",
+          "pipecat-cloud"
+        ],
+        "provider_stack": {
+          "stt": "deepgram-flux-multi",
+          "llm": "gemini-flash",
+          "tts": "elevenlabs-turbo-v2.5",
+          "runtime": "livekit-cloud"
+        },
+        "cost_per_minute_usd": 0.089004,
+        "monthly_1000_min_usd": 89.0,
+        "monthly_10000_min_usd": 890.04,
+        "cost_breakdown_per_minute_usd": {
+          "stt": 0.0065,
+          "llm": 0.000504,
+          "tts": 0.072,
+          "runtime": 0.01,
+          "total": 0.089004
+        },
+        "measured_latency": null
       },
-      "latency_p95_ms": {
-        "eot_ms": 164.8,
-        "asr_ms": 145.2,
-        "rag_ms": 0.206,
-        "llm_ttft_ms": 279.0,
-        "tts_ttfb_ms": 186.4,
-        "e2e_ms": 775.56
+      {
+        "id": "flux-multi__elevenlabs-v4-turbo",
+        "label": "Deepgram Flux Multi · Gemini Flash · ElevenLabs v4 Turbo",
+        "asr": "deepgram-flux-multi",
+        "asr_label": "Deepgram Flux Multi",
+        "tts": "elevenlabs-v4-turbo",
+        "tts_model": "eleven_v4_turbo",
+        "tts_label": "ElevenLabs v4 Turbo",
+        "runtimes": [
+          "livekit-cloud",
+          "pipecat-cloud"
+        ],
+        "provider_stack": {
+          "stt": "deepgram-flux-multi",
+          "llm": "gemini-flash",
+          "tts": "elevenlabs-v4-turbo",
+          "runtime": "livekit-cloud"
+        },
+        "cost_per_minute_usd": 0.089004,
+        "monthly_1000_min_usd": 89.0,
+        "monthly_10000_min_usd": 890.04,
+        "cost_breakdown_per_minute_usd": {
+          "stt": 0.0065,
+          "llm": 0.000504,
+          "tts": 0.072,
+          "runtime": 0.01,
+          "total": 0.089004
+        },
+        "measured_latency": null
       },
-      "cost_per_minute_usd": 0.089004,
-      "cost_breakdown_per_minute_usd": {
-        "stt": 0.0065,
-        "llm": 0.000504,
-        "tts": 0.072,
-        "runtime": 0.01,
-        "total": 0.089004
-      },
-      "samples_count": 5,
-      "data_source": "offline"
-    },
-    {
-      "id": "livekit__deepgram-flux-multi__elevenlabs-v4",
-      "label": "LiveKit Agents \u00b7 Deepgram Flux Multi \u00b7 ElevenLabs v4",
-      "orchestration": "livekit",
-      "orchestration_label": "LiveKit Agents",
-      "asr": "deepgram-flux-multi",
-      "asr_label": "Deepgram Flux Multi",
-      "tts": "elevenlabs-v4",
-      "tts_model": "eleven_v4",
-      "tts_label": "ElevenLabs v4",
-      "provider_stack": {
-        "stt": "deepgram-flux-multi",
-        "llm": "gemini-flash",
+      {
+        "id": "flux-multi__elevenlabs-v4",
+        "label": "Deepgram Flux Multi · Gemini Flash · ElevenLabs v4",
+        "asr": "deepgram-flux-multi",
+        "asr_label": "Deepgram Flux Multi",
         "tts": "elevenlabs-v4",
-        "runtime": "livekit-cloud"
-      },
-      "latency_p50_ms": {
-        "eot_ms": 140.0,
-        "asr_ms": 122.0,
-        "rag_ms": 0.174,
-        "llm_ttft_ms": 230.0,
-        "tts_ttfb_ms": 242.0,
-        "e2e_ms": 734.207
-      },
-      "latency_p95_ms": {
-        "eot_ms": 164.8,
-        "asr_ms": 145.2,
-        "rag_ms": 0.206,
-        "llm_ttft_ms": 279.0,
-        "tts_ttfb_ms": 292.0,
-        "e2e_ms": 881.16
-      },
-      "cost_per_minute_usd": 0.113004,
-      "cost_breakdown_per_minute_usd": {
-        "stt": 0.0065,
-        "llm": 0.000504,
-        "tts": 0.096,
-        "runtime": 0.01,
-        "total": 0.113004
-      },
-      "samples_count": 5,
-      "data_source": "offline"
-    },
-    {
-      "id": "pipecat__deepgram-nova-3-multi__elevenlabs-flash-v2.5",
-      "label": "Pipecat \u00b7 Deepgram Nova-3 Multi \u00b7 ElevenLabs Flash v2.5",
-      "orchestration": "pipecat",
-      "orchestration_label": "Pipecat",
-      "asr": "deepgram-nova-3-multi",
-      "asr_label": "Deepgram Nova-3 Multi",
-      "tts": "elevenlabs-flash-v2.5",
-      "tts_model": "eleven_flash_v2_5",
-      "tts_label": "ElevenLabs Flash v2.5",
-      "provider_stack": {
-        "stt": "deepgram-nova-3-multi",
-        "llm": "gemini-flash",
-        "tts": "elevenlabs-flash-v2.5",
-        "runtime": "pipecat-cloud"
-      },
-      "latency_p50_ms": {
-        "eot_ms": 205.0,
-        "asr_ms": 135.0,
-        "rag_ms": 0.174,
-        "llm_ttft_ms": 238.0,
-        "tts_ttfb_ms": 155.0,
-        "e2e_ms": 733.207
-      },
-      "latency_p95_ms": {
-        "eot_ms": 240.0,
-        "asr_ms": 161.6,
-        "rag_ms": 0.206,
-        "llm_ttft_ms": 288.4,
-        "tts_ttfb_ms": 186.4,
-        "e2e_ms": 876.56
-      },
-      "cost_per_minute_usd": 0.087704,
-      "cost_breakdown_per_minute_usd": {
-        "stt": 0.0052,
-        "llm": 0.000504,
-        "tts": 0.072,
-        "runtime": 0.01,
-        "total": 0.087704
-      },
-      "samples_count": 5,
-      "data_source": "offline"
-    },
-    {
-      "id": "pipecat__deepgram-nova-3-multi__elevenlabs-v4",
-      "label": "Pipecat \u00b7 Deepgram Nova-3 Multi \u00b7 ElevenLabs v4",
-      "orchestration": "pipecat",
-      "orchestration_label": "Pipecat",
-      "asr": "deepgram-nova-3-multi",
-      "asr_label": "Deepgram Nova-3 Multi",
-      "tts": "elevenlabs-v4",
-      "tts_model": "eleven_v4",
-      "tts_label": "ElevenLabs v4",
-      "provider_stack": {
-        "stt": "deepgram-nova-3-multi",
-        "llm": "gemini-flash",
-        "tts": "elevenlabs-v4",
-        "runtime": "pipecat-cloud"
-      },
-      "latency_p50_ms": {
-        "eot_ms": 205.0,
-        "asr_ms": 135.0,
-        "rag_ms": 0.174,
-        "llm_ttft_ms": 238.0,
-        "tts_ttfb_ms": 242.0,
-        "e2e_ms": 820.207
-      },
-      "latency_p95_ms": {
-        "eot_ms": 240.0,
-        "asr_ms": 161.6,
-        "rag_ms": 0.206,
-        "llm_ttft_ms": 288.4,
-        "tts_ttfb_ms": 292.0,
-        "e2e_ms": 982.16
-      },
-      "cost_per_minute_usd": 0.111704,
-      "cost_breakdown_per_minute_usd": {
-        "stt": 0.0052,
-        "llm": 0.000504,
-        "tts": 0.096,
-        "runtime": 0.01,
-        "total": 0.111704
-      },
-      "samples_count": 5,
-      "data_source": "offline"
-    },
-    {
-      "id": "pipecat__deepgram-flux-multi__elevenlabs-flash-v2.5",
-      "label": "Pipecat \u00b7 Deepgram Flux Multi \u00b7 ElevenLabs Flash v2.5",
-      "orchestration": "pipecat",
-      "orchestration_label": "Pipecat",
-      "asr": "deepgram-flux-multi",
-      "asr_label": "Deepgram Flux Multi",
-      "tts": "elevenlabs-flash-v2.5",
-      "tts_model": "eleven_flash_v2_5",
-      "tts_label": "ElevenLabs Flash v2.5",
-      "provider_stack": {
-        "stt": "deepgram-flux-multi",
-        "llm": "gemini-flash",
-        "tts": "elevenlabs-flash-v2.5",
-        "runtime": "pipecat-cloud"
-      },
-      "latency_p50_ms": {
-        "eot_ms": 148.0,
-        "asr_ms": 122.0,
-        "rag_ms": 0.174,
-        "llm_ttft_ms": 238.0,
-        "tts_ttfb_ms": 155.0,
-        "e2e_ms": 663.207
-      },
-      "latency_p95_ms": {
-        "eot_ms": 174.4,
-        "asr_ms": 145.2,
-        "rag_ms": 0.206,
-        "llm_ttft_ms": 288.4,
-        "tts_ttfb_ms": 186.4,
-        "e2e_ms": 794.56
-      },
-      "cost_per_minute_usd": 0.089004,
-      "cost_breakdown_per_minute_usd": {
-        "stt": 0.0065,
-        "llm": 0.000504,
-        "tts": 0.072,
-        "runtime": 0.01,
-        "total": 0.089004
-      },
-      "samples_count": 5,
-      "data_source": "offline"
-    },
-    {
-      "id": "pipecat__deepgram-flux-multi__elevenlabs-v4",
-      "label": "Pipecat \u00b7 Deepgram Flux Multi \u00b7 ElevenLabs v4",
-      "orchestration": "pipecat",
-      "orchestration_label": "Pipecat",
-      "asr": "deepgram-flux-multi",
-      "asr_label": "Deepgram Flux Multi",
-      "tts": "elevenlabs-v4",
-      "tts_model": "eleven_v4",
-      "tts_label": "ElevenLabs v4",
-      "provider_stack": {
-        "stt": "deepgram-flux-multi",
-        "llm": "gemini-flash",
-        "tts": "elevenlabs-v4",
-        "runtime": "pipecat-cloud"
-      },
-      "latency_p50_ms": {
-        "eot_ms": 148.0,
-        "asr_ms": 122.0,
-        "rag_ms": 0.174,
-        "llm_ttft_ms": 238.0,
-        "tts_ttfb_ms": 242.0,
-        "e2e_ms": 750.207
-      },
-      "latency_p95_ms": {
-        "eot_ms": 174.4,
-        "asr_ms": 145.2,
-        "rag_ms": 0.206,
-        "llm_ttft_ms": 288.4,
-        "tts_ttfb_ms": 292.0,
-        "e2e_ms": 900.16
-      },
-      "cost_per_minute_usd": 0.113004,
-      "cost_breakdown_per_minute_usd": {
-        "stt": 0.0065,
-        "llm": 0.000504,
-        "tts": 0.096,
-        "runtime": 0.01,
-        "total": 0.113004
-      },
-      "samples_count": 5,
-      "data_source": "offline"
-    }
-  ],
-  "comparisons": {
-    "by_orchestration": [
-      {
-        "key": "livekit",
-        "label": "LiveKit Agents",
-        "avg_p50_e2e_ms": 724.707,
-        "avg_p95_e2e_ms": 869.16,
-        "min_cost_per_minute_usd": 0.087704,
-        "max_cost_per_minute_usd": 0.113004
-      },
-      {
-        "key": "pipecat",
-        "label": "Pipecat",
-        "avg_p50_e2e_ms": 741.707,
-        "avg_p95_e2e_ms": 888.36,
-        "min_cost_per_minute_usd": 0.087704,
-        "max_cost_per_minute_usd": 0.113004
-      }
-    ],
-    "by_asr": [
-      {
-        "key": "deepgram-nova-3-multi",
-        "label": "Deepgram Nova-3 Multi",
-        "avg_p50_e2e_ms": 767.707,
-        "avg_p95_e2e_ms": 919.66,
-        "min_cost_per_minute_usd": 0.087704,
-        "max_cost_per_minute_usd": 0.111704
-      },
-      {
-        "key": "deepgram-flux-multi",
-        "label": "Deepgram Flux Multi",
-        "avg_p50_e2e_ms": 698.707,
-        "avg_p95_e2e_ms": 837.86,
-        "min_cost_per_minute_usd": 0.089004,
-        "max_cost_per_minute_usd": 0.113004
-      }
-    ],
-    "by_tts": [
-      {
-        "key": "elevenlabs-flash-v2.5",
-        "label": "ElevenLabs Flash v2.5",
-        "avg_p50_e2e_ms": 689.707,
-        "avg_p95_e2e_ms": 825.96,
-        "min_cost_per_minute_usd": 0.087704,
-        "max_cost_per_minute_usd": 0.089004
-      },
-      {
-        "key": "elevenlabs-v4",
-        "label": "ElevenLabs v4",
-        "avg_p50_e2e_ms": 776.707,
-        "avg_p95_e2e_ms": 931.56,
-        "min_cost_per_minute_usd": 0.111704,
-        "max_cost_per_minute_usd": 0.113004
+        "tts_model": "eleven_v4",
+        "tts_label": "ElevenLabs v4",
+        "runtimes": [
+          "livekit-cloud",
+          "pipecat-cloud"
+        ],
+        "provider_stack": {
+          "stt": "deepgram-flux-multi",
+          "llm": "gemini-flash",
+          "tts": "elevenlabs-v4",
+          "runtime": "livekit-cloud"
+        },
+        "cost_per_minute_usd": 0.113004,
+        "monthly_1000_min_usd": 113.0,
+        "monthly_10000_min_usd": 1130.04,
+        "cost_breakdown_per_minute_usd": {
+          "stt": 0.0065,
+          "llm": 0.000504,
+          "tts": 0.096,
+          "runtime": 0.01,
+          "total": 0.113004
+        },
+        "measured_latency": null
       }
     ]
+  },
+  "framework_parity": {
+    "primary_runtime": "agent/src/agent.py",
+    "parity_runtime": "services/pipecat_parity/runner.py",
+    "shared_core": "packages/rag_core",
+    "orchestrator_latency_delta_measured": false,
+    "summary": "services/pipecat_parity/ proves framework decoupling over packages/rag_core (identical retrieval, guardrails, and telemetry schema) with zero fabricated orchestrator latency deltas."
+  },
+  "local_rag_smoke": {
+    "sample_count": 15,
+    "rag_ms": {
+      "p50": 5.525,
+      "p95": 7.673,
+      "mean": 5.869
+    },
+    "clean_recall_at_5": 1.0
   }
 }

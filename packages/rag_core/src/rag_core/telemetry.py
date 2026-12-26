@@ -32,6 +32,8 @@ DEFAULT_PRICING = PricingTable(
     },
     tts_per_1k_chars_usd={
         "elevenlabs-flash-v2.5": 0.075,
+        "elevenlabs-turbo-v2.5": 0.075,
+        "elevenlabs-v4-turbo": 0.075,
         "elevenlabs-v4": 0.100,
     },
     llm_per_1m_tokens_usd={

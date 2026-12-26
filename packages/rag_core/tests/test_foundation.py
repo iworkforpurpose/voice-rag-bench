@@ -66,6 +66,7 @@ def _clear_settings_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "KNOWLEDGE_PACK_PATH",
         "MAX_SESSION_SECONDS",
         "AGENT_NAME",
+        "RAG_MODE",
     ]
     for key in keys_to_clear:
         monkeypatch.delenv(key, raising=False)
@@ -124,7 +125,9 @@ def test_settings_loads_valid_env_with_defaults(
     assert settings.GEMINI_API_KEY == "gemini_test_key"
     assert settings.ELEVEN_API_KEY == "eleven_test_key"
     assert settings.ELEVEN_VOICE_ID is None
-    assert settings.ELEVEN_TTS_MODEL == "eleven_v4"
+    assert settings.ELEVEN_TTS_MODEL == "eleven_v4_turbo"
+    assert settings.GEMINI_MODEL == "gemini-3.5-flash-lite"
+    assert settings.RAG_MODE == "pre_turn"
     pack_path = settings.KNOWLEDGE_PACK_PATH
     assert pack_path == Path("data/packs/pacific_crest_uni")
     assert settings.MAX_SESSION_SECONDS == 180
@@ -146,6 +149,7 @@ def test_settings_allows_optional_and_numeric_overrides(
     monkeypatch.setenv("MAX_SESSION_SECONDS", "240")
     monkeypatch.setenv("AGENT_NAME", "custom-voice-agent")
     monkeypatch.setenv("KNOWLEDGE_PACK_PATH", "data/packs/custom_pack")
+    monkeypatch.setenv("RAG_MODE", " tool_call ")
 
     settings = Settings(_env_file=None)
 
@@ -153,6 +157,7 @@ def test_settings_allows_optional_and_numeric_overrides(
     assert settings.ELEVEN_TTS_MODEL == "eleven_flash_v2_5"
     assert settings.MAX_SESSION_SECONDS == 240
     assert settings.AGENT_NAME == "custom-voice-agent"
+    assert settings.RAG_MODE == "tool_call"
     pack_path = settings.KNOWLEDGE_PACK_PATH
     assert pack_path == Path("data/packs/custom_pack")
 
@@ -195,6 +200,18 @@ def test_settings_rejects_non_positive_session_limits(
     for key, value in REQUIRED_ENV_VARS.items():
         monkeypatch.setenv(key, value)
     monkeypatch.setenv("MAX_SESSION_SECONDS", "0")
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
+
+
+def test_settings_rejects_invalid_rag_mode(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _clear_settings_env(monkeypatch)
+    for key, value in REQUIRED_ENV_VARS.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.setenv("RAG_MODE", "invalid_mode")
 
     with pytest.raises(ValidationError):
         Settings(_env_file=None)

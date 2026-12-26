@@ -32,7 +32,7 @@ export async function POST(req: Request) {
   const configuredAgentName = process.env.AGENT_NAME?.trim() || DEFAULT_AGENT_NAME;
 
   const clientIp = extractClientIp(req);
-  const rateLimit = checkIpRateLimit(clientIp);
+  const rateLimit = await checkIpRateLimit(clientIp);
   if (!rateLimit.allowed) {
     return NextResponse.json(
       {
@@ -121,11 +121,16 @@ export async function POST(req: Request) {
       },
     });
   } catch (error) {
-    if (error instanceof Error) {
-      console.error(error);
-      return NextResponse.json({ error: error.message }, { status: 500 });
-    }
-    return NextResponse.json({ error: 'Unexpected token generation error' }, { status: 500 });
+    console.error('[/api/token] Failed to create session token:', error);
+    return NextResponse.json(
+      { error: 'Failed to create session token' },
+      {
+        status: 500,
+        headers: {
+          'Cache-Control': 'no-store',
+        },
+      }
+    );
   }
 }
 

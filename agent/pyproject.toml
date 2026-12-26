@@ -3,17 +3,17 @@ requires = ["setuptools>=61.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "agent-starter-python"
+name = "voice-rag-agent"
 version = "1.0.0"
-description = "Simple voice AI assistant built with LiveKit Agents for Python"
+description = "LiveKit bilingual Voice RAG agent importing packages/rag_core"
 requires-python = ">=3.12, <3.15"
 
 dependencies = [
     "livekit-agents~=1.8",
-    "livekit-plugins-ai-coustics~=0.3",
     "livekit-plugins-deepgram>=1.9.7",
     "livekit-plugins-elevenlabs>=1.9.7",
     "livekit-plugins-google>=1.9.7",
+    "livekit-plugins-noise-cancellation~=0.3",
     "livekit-plugins-silero>=1.9.7",
     "python-dotenv",
     "rag-core",

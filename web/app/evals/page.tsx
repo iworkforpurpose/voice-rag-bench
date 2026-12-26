@@ -34,6 +34,8 @@ function BreakdownTable({
   entries: Array<{ key: string; label: string; metrics: EvalMetricsSlice }>;
   firstColumnLabel: string;
 }) {
+  const hasFullMetrics = entries.some((entry) => entry.metrics.full_metrics != null);
+
   return (
     <section className="border-border bg-card rounded-xl border">
       <div className="border-border/80 border-b px-4 py-3.5 sm:px-6">
@@ -69,6 +71,22 @@ function BreakdownTable({
               <th scope="col" className="px-3 py-2.5 text-right font-medium">
                 Refusal Rate
               </th>
+              {hasFullMetrics && (
+                <>
+                  <th scope="col" className="px-3 py-2.5 text-right font-medium">
+                    Faithful
+                  </th>
+                  <th scope="col" className="px-3 py-2.5 text-right font-medium">
+                    Correct
+                  </th>
+                  <th scope="col" className="px-3 py-2.5 text-right font-medium">
+                    Script OK
+                  </th>
+                  <th scope="col" className="px-3 py-2.5 text-right font-medium">
+                    Concise
+                  </th>
+                </>
+              )}
               <th scope="col" className="px-3 py-2.5 text-right font-medium">
                 p50 ms
               </th>
@@ -78,52 +96,71 @@ function BreakdownTable({
             </tr>
           </thead>
           <tbody className="divide-border/60 divide-y">
-            {entries.map(({ key, label, metrics }) => (
-              <tr key={key} className="hover:bg-muted/30 transition-colors">
-                <th scope="row" className="px-4 py-2.5 font-medium sm:px-6">
-                  {label}
-                </th>
-                <td data-label="Questions" className="px-3 py-2.5 text-right font-mono">
-                  {metrics.count}{' '}
-                  <span className="text-muted-foreground text-[10px]">
-                    ({metrics.answerable_count}/{metrics.refusal_count})
-                  </span>
-                </td>
-                <td
-                  data-label="Recall@5"
-                  className={cn(
-                    'px-3 py-2.5 text-right font-mono font-semibold',
-                    metrics.recall_at_5 !== null && metrics.recall_at_5 >= 0.85 && 'text-primary'
+            {entries.map(({ key, label, metrics }) => {
+              const fm = metrics.full_metrics ?? null;
+              return (
+                <tr key={key} className="hover:bg-muted/30 transition-colors">
+                  <th scope="row" className="px-4 py-2.5 font-medium sm:px-6">
+                    {label}
+                  </th>
+                  <td data-label="Questions" className="px-3 py-2.5 text-right font-mono">
+                    {metrics.count}{' '}
+                    <span className="text-muted-foreground text-[10px]">
+                      ({metrics.answerable_count}/{metrics.refusal_count})
+                    </span>
+                  </td>
+                  <td
+                    data-label="Recall@5"
+                    className={cn(
+                      'px-3 py-2.5 text-right font-mono font-semibold',
+                      metrics.recall_at_5 !== null && metrics.recall_at_5 >= 0.85 && 'text-primary'
+                    )}
+                  >
+                    {formatPct(metrics.recall_at_5)}
+                  </td>
+                  <td data-label="HitRate@5" className="px-3 py-2.5 text-right font-mono">
+                    {formatPct(metrics.hit_rate_at_5)}
+                  </td>
+                  <td data-label="MRR" className="px-3 py-2.5 text-right font-mono">
+                    {formatMrr(metrics.mrr)}
+                  </td>
+                  <td
+                    data-label="Archived Prec."
+                    className={cn(
+                      'px-3 py-2.5 text-right font-mono',
+                      metrics.archived_filter_precision === 1 && 'text-emerald-400'
+                    )}
+                  >
+                    {formatPct(metrics.archived_filter_precision)}
+                  </td>
+                  <td data-label="Refusal Rate" className="px-3 py-2.5 text-right font-mono">
+                    {formatPct(fm?.full_refusal_rate ?? metrics.refusal_rate)}
+                  </td>
+                  {hasFullMetrics && (
+                    <>
+                      <td data-label="Faithful" className="px-3 py-2.5 text-right font-mono">
+                        {formatPct(fm?.faithfulness ?? null)}
+                      </td>
+                      <td data-label="Correct" className="px-3 py-2.5 text-right font-mono">
+                        {formatPct(fm?.answer_correctness ?? null)}
+                      </td>
+                      <td data-label="Script OK" className="px-3 py-2.5 text-right font-mono">
+                        {formatPct(fm?.language_script_compliance ?? null)}
+                      </td>
+                      <td data-label="Concise" className="px-3 py-2.5 text-right font-mono">
+                        {formatPct(fm?.spoken_conciseness ?? null)}
+                      </td>
+                    </>
                   )}
-                >
-                  {formatPct(metrics.recall_at_5)}
-                </td>
-                <td data-label="HitRate@5" className="px-3 py-2.5 text-right font-mono">
-                  {formatPct(metrics.hit_rate_at_5)}
-                </td>
-                <td data-label="MRR" className="px-3 py-2.5 text-right font-mono">
-                  {formatMrr(metrics.mrr)}
-                </td>
-                <td
-                  data-label="Archived Prec."
-                  className={cn(
-                    'px-3 py-2.5 text-right font-mono',
-                    metrics.archived_filter_precision === 1 && 'text-emerald-400'
-                  )}
-                >
-                  {formatPct(metrics.archived_filter_precision)}
-                </td>
-                <td data-label="Refusal Rate" className="px-3 py-2.5 text-right font-mono">
-                  {formatPct(metrics.refusal_rate)}
-                </td>
-                <td data-label="p50 ms" className="px-3 py-2.5 text-right font-mono">
-                  {metrics.retrieval_latency_ms.p50.toFixed(2)}
-                </td>
-                <td data-label="p95 ms" className="px-4 py-2.5 text-right font-mono sm:px-6">
-                  {metrics.retrieval_latency_ms.p95.toFixed(2)}
-                </td>
-              </tr>
-            ))}
+                  <td data-label="p50 ms" className="px-3 py-2.5 text-right font-mono">
+                    {metrics.retrieval_latency_ms.p50.toFixed(2)}
+                  </td>
+                  <td data-label="p95 ms" className="px-4 py-2.5 text-right font-mono sm:px-6">
+                    {metrics.retrieval_latency_ms.p95.toFixed(2)}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -195,6 +232,16 @@ export default async function EvalsPage() {
             Model:{' '}
             <strong className="text-foreground">{evalData.embedding_model.split('/').pop()}</strong>
           </span>
+          {evalData.llm_model && (
+            <span className="text-muted-foreground truncate">
+              Gen LLM: <strong className="text-foreground">{evalData.llm_model}</strong>
+            </span>
+          )}
+          {evalData.judge_model && (
+            <span className="text-muted-foreground truncate">
+              Judge LLM: <strong className="text-foreground">{evalData.judge_model}</strong>
+            </span>
+          )}
           <span className="text-muted-foreground">
             Mode: <strong className="text-foreground">{evalData.mode}</strong> · top_k=
             {evalData.top_k}
@@ -291,6 +338,110 @@ export default async function EvalsPage() {
           </p>
         </div>
       </section>
+
+      {overall.full_metrics && (
+        <section
+          aria-label="Live LLM evaluation metrics"
+          className="border-border bg-card rounded-xl border p-4 sm:p-6"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-mono text-xs font-semibold tracking-wider uppercase">
+                Live LLM Quality &amp; Voice Compliance (Gen: {evalData.llm_model ?? 'Gemini'} ·
+                Judge: {evalData.judge_model ?? evalData.llm_model ?? 'Gemini'})
+              </h2>
+              <p className="text-muted-foreground mt-1 text-xs">
+                End-to-end grounded generation, script fidelity, spoken voice conciseness, and live
+                policy/unoffered-course refusals across all {evalData.total_questions} questions.
+              </p>
+            </div>
+            <span className="border-primary/30 bg-primary/10 text-primary rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase">
+              --mode full
+            </span>
+          </div>
+
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="border-border/80 bg-background/50 rounded-lg border p-3.5">
+              <div className="text-muted-foreground flex items-center justify-between font-mono text-[11px] uppercase">
+                <span>Faithfulness</span>
+                <CheckCircle2 className="size-4 text-emerald-400" aria-hidden="true" />
+              </div>
+              <p className="mt-1.5 font-mono text-2xl font-bold text-emerald-400">
+                {formatPct(overall.full_metrics.faithfulness)}
+              </p>
+              <p className="text-muted-foreground mt-1 text-xs">
+                Claims grounded strictly in retrieved pack context
+              </p>
+            </div>
+
+            <div className="border-border/80 bg-background/50 rounded-lg border p-3.5">
+              <div className="text-muted-foreground flex items-center justify-between font-mono text-[11px] uppercase">
+                <span>Answer Correctness</span>
+                <Target className="text-primary size-4" aria-hidden="true" />
+              </div>
+              <p className="mt-1.5 font-mono text-2xl font-bold">
+                {formatPct(overall.full_metrics.answer_correctness)}
+              </p>
+              <p className="text-muted-foreground mt-1 text-xs">
+                Rubric accuracy across English, Hindi, and Hinglish
+              </p>
+            </div>
+
+            <div className="border-border/80 bg-background/50 rounded-lg border p-3.5">
+              <div className="text-muted-foreground flex items-center justify-between font-mono text-[11px] uppercase">
+                <span>Language / Script Compliance</span>
+                <CheckCircle2 className="size-4 text-cyan-400" aria-hidden="true" />
+              </div>
+              <p className="mt-1.5 font-mono text-2xl font-bold">
+                {formatPct(overall.full_metrics.language_script_compliance)}
+              </p>
+              <p className="text-muted-foreground mt-1 text-xs">
+                Devanagari Hindi, Romanized Hinglish &amp; English lock
+              </p>
+            </div>
+
+            <div className="border-border/80 bg-background/50 rounded-lg border p-3.5">
+              <div className="text-muted-foreground flex items-center justify-between font-mono text-[11px] uppercase">
+                <span>Spoken Conciseness</span>
+                <Clock className="size-4 text-cyan-400" aria-hidden="true" />
+              </div>
+              <p className="mt-1.5 font-mono text-2xl font-bold">
+                {formatPct(overall.full_metrics.spoken_conciseness)}
+              </p>
+              <p className="text-muted-foreground mt-1 text-xs">
+                Formatted 1–3 spoken sentences with zero raw Markdown
+              </p>
+            </div>
+
+            <div className="border-border/80 bg-background/50 rounded-lg border p-3.5">
+              <div className="text-muted-foreground flex items-center justify-between font-mono text-[11px] uppercase">
+                <span>Full-Mode Refusal Rate</span>
+                <ShieldAlert className="size-4 text-amber-400" aria-hidden="true" />
+              </div>
+              <p className="mt-1.5 font-mono text-2xl font-bold text-amber-300">
+                {formatPct(overall.full_metrics.full_refusal_rate)}
+              </p>
+              <p className="text-muted-foreground mt-1 text-xs">
+                Threshold ≥ {(thresholds.min_refusal_rate * 100).toFixed(0)}% (incl. injection &amp;
+                unoffered courses)
+              </p>
+            </div>
+
+            <div className="border-border/80 bg-background/50 rounded-lg border p-3.5">
+              <div className="text-muted-foreground flex items-center justify-between font-mono text-[11px] uppercase">
+                <span>Full False Refusal Rate</span>
+                <ShieldAlert className="size-4 text-emerald-400" aria-hidden="true" />
+              </div>
+              <p className="mt-1.5 font-mono text-2xl font-bold">
+                {formatPct(overall.full_metrics.full_false_refusal_rate)}
+              </p>
+              <p className="text-muted-foreground mt-1 text-xs">
+                Valid answerable questions incorrectly declined by LLM
+              </p>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Breakdown by Language */}
       <BreakdownTable

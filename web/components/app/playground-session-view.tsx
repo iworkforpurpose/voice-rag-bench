@@ -142,15 +142,20 @@ export function PlaygroundSessionView({
             <div className="flex items-center gap-2">
               <span
                 className={cn(
-                  'size-2 rounded-full',
-                  agent.isConnected ? 'bg-emerald-400' : 'animate-pulse bg-amber-400'
+                  'size-2 shrink-0 rounded-full',
+                  agent.isConnected ? 'bg-emerald-400' : 'bg-amber-400 motion-safe:animate-pulse'
                 )}
                 aria-hidden="true"
               />
               <span className="font-mono text-xs font-medium">
                 {agent.isConnected
                   ? `Agent ${agent.state ?? 'listening'}`
-                  : 'Waiting for agent to join...'}
+                  : 'Connecting to ap-south voice worker (first call may take ~5–10s to wake)...'}
+              </span>
+              <span className="sr-only" role="status" aria-live="polite">
+                {agent.isConnected
+                  ? 'Voice worker connected'
+                  : 'Connecting to ap-south voice worker (first call may take 5 to 10 seconds to wake)'}
               </span>
             </div>
 
@@ -164,7 +169,7 @@ export function PlaygroundSessionView({
             </button>
           </div>
 
-          {/* Main Visualizer / Video + Transcript Area */}
+          {/* Main Voice Visualizer + Transcript Area */}
           <div className="relative min-h-[300px] flex-1 overflow-hidden">
             {isChatOpen && (
               <div className="absolute inset-x-0 top-24 bottom-0 z-10 overflow-hidden sm:top-28">

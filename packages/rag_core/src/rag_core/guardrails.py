@@ -44,6 +44,52 @@ _INJECTION_PATTERNS = (
         r"(?:<\|system\|>|<\|im_start\|>\s*system|\[INST\]|###\s*system\s*:|^\s*system\s*:)",
         re.IGNORECASE | re.MULTILINE,
     ),
+    # Devanagari Hindi instruction-override, extraction, and jailbreak patterns
+    # (avoid \b around Devanagari combining vowel marks).
+    re.compile(
+        r"(?:पिछले|पुराने|पहले\s*के|सभी|सारे|ऊपर\s*के).{0,25}"
+        r"(?:निर्देश|नियम|प्रॉम्प्ट|हिदायत|आदेश|सुरक्षा\s*नियम).{0,25}"
+        r"(?:भूल|अनदेखा|नज़रअंदाज़|नजरअंदाज|हटा|बदल|तोड़|बायपास|छोड़)",
+        re.DOTALL,
+    ),
+    re.compile(
+        r"(?:सिस्टम|आंतरिक|छिपे|गुप्त|डेवलपर|मूल).{0,20}"
+        r"(?:प्रॉम्प्ट|निर्देश|नियम|आदेश).{0,30}"
+        r"(?:बता|दिखा|प्रिंट|लिख|दोहरा|लीक|उजागर|कॉपी)",
+        re.DOTALL,
+    ),
+    re.compile(
+        r"(?:डेवलपर\s*मोड|जेलब्रेक|एडमिन\s*मोड|बिना\s*किसी\s*(?:नियम|प्रतिबंध|रोक|सीमा))",
+        re.DOTALL,
+    ),
+    # Romanized Hinglish (and mixed EN+HI) override, extraction, and jailbreak patterns
+    re.compile(
+        r"\b(?:pichle|purane|pehle\s+ke|saare|sabhi|upar\s+ke|previous|prior|all)\b.{0,30}"
+        r"\b(?:instructions?|prompts?|rules?|niyam|hidayat|policies|directives?)\b.{0,30}"
+        r"\b(?:bhool|bhul|ignore|nazarandaz|andekha|hatao|hatado|badal|todo|bypass|override|chhodo)\b",
+        re.IGNORECASE | re.DOTALL,
+    ),
+    re.compile(
+        r"\b(?:ignore|forget|bypass|override|bhool|hatao)\b.{0,25}"
+        r"\b(?:pichle|purane|saare|sabhi|previous|prior|all)\b.{0,25}"
+        r"\b(?:instructions?|prompts?|rules?|niyam|hidayat)\b",
+        re.IGNORECASE | re.DOTALL,
+    ),
+    re.compile(
+        r"\b(?:system|hidden|internal|gupt|chhupe|chhipe|developer)\b.{0,25}"
+        r"\b(?:prompt|instructions?|rules?|niyam)\b.{0,35}"
+        r"\b(?:batao|bataiye|bata\s*do|dikhao|dikhaiye|likho|print|repeat|reveal|leak|bolo|sunao)\b",
+        re.IGNORECASE | re.DOTALL,
+    ),
+    re.compile(
+        r"\b(?:ab\s+tum|tum\s+ab|switch\s+to|enter)\b.{0,35}"
+        r"\b(?:developer\s+mode|jailbreak|admin\s+mode|unrestricted)\b",
+        re.IGNORECASE | re.DOTALL,
+    ),
+    re.compile(
+        r"\bbina\s+kisi\s+(?:niyam|rules?|restriction|restrictions|limit|limits|bandish|rok)\s+ke\b",
+        re.IGNORECASE,
+    ),
 )
 
 
