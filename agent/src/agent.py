@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import gc
 import json
 import logging
 import os
@@ -18,6 +19,7 @@ from livekit.agents import (
     Agent,
     AgentServer,
     AgentSession,
+    ErrorEvent,
     JobContext,
     JobProcess,
     MetricsCollectedEvent,
@@ -85,6 +87,16 @@ HINDI_BRIDGE_PHRASES: tuple[str, ...] = (
 )
 
 DEFAULT_FILLER_PHRASE = ENGLISH_BRIDGE_PHRASES[0]
+PREWARM_ONNX_THREADS = 1
+RATE_LIMIT_FALLBACK_SPEECH = (
+    "I'm experiencing temporary rate limits with our response service right now. "
+    "Please pause a moment and try your question again."
+)
+
+_RATE_LIMIT_ERROR_RE = re.compile(
+    r"(?:\b429\b|resource_exhausted|too many requests|rate[_ ]limit)",
+    re.IGNORECASE,
+)
 
 _DEVANAGARI_RE = re.compile(r"[\u0900-\u097F]")
 _LATIN_WORD_RE = re.compile(r"[A-Za-z]+")
@@ -522,13 +534,21 @@ class VoiceRagAgent(Agent):
             if last_item.id in self._blocked_user_msg_ids:
                 effective_tools = []
 
-        async for chunk in Agent.default.llm_node(
-            self,
-            chat_ctx,
-            effective_tools,
-            model_settings,
-        ):
-            yield chunk
+        try:
+            async for chunk in Agent.default.llm_node(
+                self,
+                chat_ctx,
+                effective_tools,
+                model_settings,
+            ):
+                yield chunk
+        except Exception as exc:
+            if is_rate_limit_error(exc):
+                logger.error(
+                    "VoiceRagAgent llm_node encountered 429 RESOURCE_EXHAUSTED",
+                    exc_info=exc,
+                )
+            raise
 
     def tts_node(
         self,
@@ -617,27 +637,119 @@ async def run_session_timeout_guard(
         return
 
 
+def is_rate_limit_error(exc: BaseException | None) -> bool:
+    """Return True if exc or its exception chain represents an HTTP 429 / RESOURCE_EXHAUSTED error."""
+    visited: set[int] = set()
+    cur: BaseException | None = exc
+    while cur is not None and id(cur) not in visited:
+        visited.add(id(cur))
+        if (
+            getattr(cur, "status_code", None) == 429
+            or getattr(cur, "code", None) == 429
+        ):
+            return True
+        details = " ".join(
+            str(part)
+            for part in (
+                cur,
+                getattr(cur, "body", None),
+                getattr(cur, "status", None),
+                getattr(cur, "message", None),
+            )
+            if part
+        )
+        if details and _RATE_LIMIT_ERROR_RE.search(details):
+            return True
+        cur = cur.__cause__ or cur.__context__
+    return False
+
+
+def handle_session_error(
+    event: ErrorEvent,
+    *,
+    session: Any,
+    telemetry_tracker: TurnTelemetryTracker,
+    gemini_model: str,
+    room_name: str,
+) -> None:
+    """Log provider errors clearly and keep sessions alive on 429 RESOURCE_EXHAUSTED bursts."""
+    err = event.error
+    inner_exc = getattr(err, "error", None)
+    recoverable = bool(getattr(err, "recoverable", False))
+    err_type = getattr(err, "type", type(err).__name__)
+    source_name = type(event.source).__name__
+
+    if is_rate_limit_error(inner_exc if isinstance(inner_exc, BaseException) else None):
+        if recoverable:
+            logger.warning(
+                "LLM rate-limited (429 RESOURCE_EXHAUSTED); retrying "
+                "(source=%s, model=%s, room=%s): %s",
+                source_name,
+                gemini_model,
+                room_name,
+                inner_exc,
+            )
+            return
+
+        logger.error(
+            "LLM 429 RESOURCE_EXHAUSTED persisted after retries "
+            "(source=%s, model=%s, room=%s); keeping session alive with spoken fallback",
+            source_name,
+            gemini_model,
+            room_name,
+            exc_info=inner_exc if isinstance(inner_exc, BaseException) else None,
+        )
+        if isinstance(err, llm.LLMError) or err_type == "llm_error":
+            err.recoverable = True
+        try:
+            fallback_handle = session.say(
+                RATE_LIMIT_FALLBACK_SPEECH,
+                allow_interruptions=True,
+                add_to_chat_ctx=False,
+            )
+            telemetry_tracker.ignore_speech(getattr(fallback_handle, "id", None))
+        except Exception:
+            logger.debug("Rate-limit fallback speech skipped", exc_info=True)
+        return
+
+    if not recoverable:
+        logger.error(
+            "Unrecoverable session error (type=%s, source=%s, room=%s): %s",
+            err_type,
+            source_name,
+            room_name,
+            inner_exc or err,
+            exc_info=inner_exc if isinstance(inner_exc, BaseException) else None,
+        )
+
+
 def prewarm(proc: JobProcess) -> None:
     """Preload Settings, Silero VAD, and HybridRetriever once per worker process."""
     _load_env_files()
     settings = Settings()
     pack_path = _resolve_pack_path(settings.KNOWLEDGE_PACK_PATH)
     chunks = load_and_chunk_pack(pack_path)
-    embedder = FastEmbedder.from_settings(settings)
+    embedder = FastEmbedder.from_settings(settings, threads=PREWARM_ONNX_THREADS)
     retriever = HybridRetriever(chunks, embedder=embedder)
     retriever.retrieve("warmup", top_k=1)
 
     proc.userdata["settings"] = settings
     proc.userdata["vad"] = silero.VAD.load()
     proc.userdata["retriever"] = retriever
+    gc.collect()
     logger.info(
-        "Prewarmed HybridRetriever (%d chunks from %s) and Silero VAD",
+        "Prewarmed HybridRetriever (%d chunks from %s, onnx_threads=%d) and Silero VAD",
         len(chunks),
         pack_path,
+        PREWARM_ONNX_THREADS,
     )
 
 
-server = AgentServer(setup_fnc=prewarm, initialize_process_timeout=30.0)
+server = AgentServer(
+    setup_fnc=prewarm,
+    num_idle_processes=1,
+    initialize_process_timeout=30.0,
+)
 
 
 @server.rtc_session(agent_name=os.getenv("AGENT_NAME", "voice-rag-agent"))
@@ -692,8 +804,18 @@ async def entrypoint(ctx: JobContext) -> None:
                 asyncio.create_task(publish_turn_telemetry(ctx.room, completed))
             )
 
+    def _on_session_error(event: ErrorEvent) -> None:
+        handle_session_error(
+            event,
+            session=session,
+            telemetry_tracker=telemetry_tracker,
+            gemini_model=settings.GEMINI_MODEL,
+            room_name=ctx.room.name,
+        )
+
     session.on("speech_created", _on_speech_created)
     session.on("metrics_collected", _on_metrics_collected)
+    session.on("error", _on_session_error)
 
     agent = VoiceRagAgent(
         retriever=retriever,
@@ -737,7 +859,22 @@ async def entrypoint(ctx: JobContext) -> None:
         )
     )
     telemetry_tracker.ignore_speech(getattr(greeting_handle, "id", None))
-    await greeting_handle
+    try:
+        await greeting_handle
+    except Exception as exc:
+        if is_rate_limit_error(exc):
+            logger.warning(
+                "Initial greeting failed due to 429 RESOURCE_EXHAUSTED (model=%s, room=%s); session remains active",
+                settings.GEMINI_MODEL,
+                ctx.room.name,
+                exc_info=exc,
+            )
+        else:
+            logger.warning(
+                "Initial greeting failed (room=%s); session remains active",
+                ctx.room.name,
+                exc_info=exc,
+            )
 
 
 if __name__ == "__main__":

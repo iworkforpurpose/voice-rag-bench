@@ -14,8 +14,16 @@ import numpy as np
 import pytest
 from google.genai import types as genai_types
 from livekit import rtc
-from livekit.agents import AgentSession, ModelSettings, metrics
+from livekit.agents import (
+    AgentSession,
+    APIConnectionError,
+    APIStatusError,
+    ErrorEvent,
+    ModelSettings,
+    metrics,
+)
 from livekit.agents import llm as lk_llm
+from livekit.agents.worker import ServerEnvOption
 from livekit.plugins import elevenlabs
 from numpy.typing import NDArray
 from rag_core.chunker import load_and_chunk_pack
@@ -29,6 +37,8 @@ from agent import (
     ENGLISH_BRIDGE_PHRASES,
     HINDI_BRIDGE_PHRASES,
     HINGLISH_BRIDGE_PHRASES,
+    PREWARM_ONNX_THREADS,
+    RATE_LIMIT_FALLBACK_SPEECH,
     VoiceRagAgent,
     _resolve_pack_path,
     build_elevenlabs_tts,
@@ -36,6 +46,8 @@ from agent import (
     build_google_thinking_config,
     build_system_instructions,
     build_turn_handling_options,
+    handle_session_error,
+    is_rate_limit_error,
     prewarm,
     run_session_timeout_guard,
 )
@@ -622,16 +634,39 @@ def test_prewarm_populates_userdata_and_keyterms(
     monkeypatch.setenv("KNOWLEDGE_PACK_PATH", "data/packs/pacific_crest_uni")
 
     sentinel_vad = object()
+    captured_threads: list[int | None] = []
+    gc_calls = 0
+
+    def fake_from_settings(
+        cls: Any,
+        settings: Settings,
+        *,
+        cache_dir: str | None = None,
+        threads: int | None = None,
+    ) -> MockHashEmbedder:
+        _ = (cls, settings, cache_dir)
+        captured_threads.append(threads)
+        return MockHashEmbedder()
+
+    def fake_gc_collect() -> int:
+        nonlocal gc_calls
+        gc_calls += 1
+        return 0
+
     monkeypatch.setattr(agent_module.silero.VAD, "load", lambda: sentinel_vad)
     monkeypatch.setattr(
         agent_module.FastEmbedder,
         "from_settings",
-        classmethod(lambda cls, settings: MockHashEmbedder()),
+        classmethod(fake_from_settings),
     )
+    monkeypatch.setattr(agent_module.gc, "collect", fake_gc_collect)
 
     proc = FakeJobProcess()
     prewarm(proc)  # type: ignore[arg-type]
 
+    assert captured_threads == [PREWARM_ONNX_THREADS]
+    assert PREWARM_ONNX_THREADS == 1
+    assert gc_calls == 1
     assert proc.userdata["vad"] is sentinel_vad
     assert isinstance(proc.userdata["retriever"], HybridRetriever)
     assert proc.userdata["settings"].AGENT_NAME == "voice-rag-agent"
@@ -1210,3 +1245,185 @@ async def test_llm_node_fallback_blocks_injection_and_clears_tools(
     assert captured_roles == [["system", "system", "user"]]
     assert "REFUSAL:" in captured_system_notes[0]
     assert captured_tools == [[]]
+
+
+def test_agent_server_limits_idle_processes_and_prewarm_options() -> None:
+    server = agent_module.server
+    assert server._num_idle_processes == 1
+    assert ServerEnvOption.getvalue(server._num_idle_processes, False) == 1
+    assert ServerEnvOption.getvalue(server._num_idle_processes, True) == 1
+    assert server.setup_fnc is prewarm
+    assert server._initialize_process_timeout == pytest.approx(30.0)
+
+
+def test_rate_limit_error_detection_and_session_error_handling(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    rate_limit_err = APIStatusError(
+        "gemini llm: client error",
+        status_code=429,
+        body="Quota exceeded RESOURCE_EXHAUSTED",
+        retryable=True,
+    )
+    assert is_rate_limit_error(rate_limit_err) is True
+
+    wrapped_err = APIConnectionError("failed after 4 attempts")
+    wrapped_err.__cause__ = rate_limit_err
+    assert is_rate_limit_error(wrapped_err) is True
+
+    other_err = APIStatusError(
+        "gemini llm: bad request",
+        status_code=400,
+        body="INVALID_ARGUMENT",
+        retryable=False,
+    )
+    assert is_rate_limit_error(other_err) is False
+    assert is_rate_limit_error(None) is False
+
+    tracker = TurnTelemetryTracker(
+        provider_stack={
+            "stt": "deepgram-nova-3-multi",
+            "llm": "gemini-flash",
+            "tts": "elevenlabs-v4-turbo",
+            "runtime": "livekit-cloud",
+        }
+    )
+
+    class FallbackSession:
+        def __init__(self) -> None:
+            self.spoken: list[tuple[str, bool, bool]] = []
+
+        def say(
+            self,
+            text: str,
+            *,
+            allow_interruptions: bool = True,
+            add_to_chat_ctx: bool = True,
+        ) -> Any:
+            self.spoken.append((text, allow_interruptions, add_to_chat_ctx))
+
+            class _Handle:
+                id = "fallback-say-01"
+
+            return _Handle()
+
+    session = FallbackSession()
+    fake_source = object()
+
+    with caplog.at_level(logging.WARNING, logger="agent"):
+        # 1. Recoverable retry logs warning without speaking fallback
+        retry_llm_err = lk_llm.LLMError(
+            timestamp=1.0,
+            label="google.LLM",
+            error=rate_limit_err,
+            recoverable=True,
+        )
+        handle_session_error(
+            ErrorEvent(error=retry_llm_err, source=fake_source),
+            session=session,
+            telemetry_tracker=tracker,
+            gemini_model="gemini-3.5-flash-lite",
+            room_name="room-1",
+        )
+        assert session.spoken == []
+        assert any(
+            "429 RESOURCE_EXHAUSTED" in rec.message and rec.levelno == logging.WARNING
+            for rec in caplog.records
+        )
+
+        # 2. Terminal 429 logs error, marks recoverable=True, speaks fallback, ignores speech_id
+        caplog.clear()
+        terminal_llm_err = lk_llm.LLMError(
+            timestamp=2.0,
+            label="google.LLM",
+            error=rate_limit_err,
+            recoverable=False,
+        )
+        handle_session_error(
+            ErrorEvent(error=terminal_llm_err, source=fake_source),
+            session=session,
+            telemetry_tracker=tracker,
+            gemini_model="gemini-3.5-flash-lite",
+            room_name="room-1",
+        )
+        assert terminal_llm_err.recoverable is True
+        assert session.spoken == [(RATE_LIMIT_FALLBACK_SPEECH, True, False)]
+        assert "fallback-say-01" in tracker._ignored_speech_ids
+        assert any(
+            "429 RESOURCE_EXHAUSTED" in rec.message and rec.levelno == logging.ERROR
+            for rec in caplog.records
+        )
+
+
+async def test_entrypoint_handles_429_on_greeting_without_crashing(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    registered_handlers: dict[str, list[Any]] = {}
+
+    class FailingGreetingHandle:
+        id = "greeting-429"
+
+        def __await__(self) -> Any:
+            async def _fail() -> None:
+                raise APIStatusError(
+                    "gemini llm: client error",
+                    status_code=429,
+                    body="RESOURCE_EXHAUSTED",
+                    retryable=True,
+                )
+
+            return _fail().__await__()
+
+    class FakeErrorSession:
+        def __init__(self, **_kwargs: Any) -> None:
+            pass
+
+        def on(self, event_name: str, fn: Any) -> None:
+            registered_handlers.setdefault(event_name, []).append(fn)
+
+        async def start(self, **_kwargs: Any) -> None:
+            return None
+
+        def generate_reply(self, **_kwargs: Any) -> FailingGreetingHandle:
+            return FailingGreetingHandle()
+
+        def say(self, *_args: Any, **_kwargs: Any) -> Any:
+            return None
+
+    class FakeRoomCtx:
+        name = "test-429-room"
+        local_participant = FakeLocalParticipant()
+
+    class FakeCtx:
+        def __init__(self, proc: FakeJobProcess) -> None:
+            self.proc = proc
+            self.room = FakeRoomCtx()
+            self.log_context_fields: dict[str, Any] = {}
+
+        async def connect(self) -> None:
+            return None
+
+        def shutdown(self, reason: str = "") -> None:
+            return None
+
+    async def fake_timeout_guard(**_kwargs: Any) -> None:
+        return None
+
+    proc = FakeJobProcess()
+    proc.userdata["settings"] = _make_settings(MAX_SESSION_SECONDS=180)
+    proc.userdata["vad"] = object()
+    proc.userdata["retriever"] = _build_test_retriever()
+
+    monkeypatch.setattr(agent_module, "AgentSession", FakeErrorSession)
+    monkeypatch.setattr(agent_module, "run_session_timeout_guard", fake_timeout_guard)
+    monkeypatch.setattr(agent_module.deepgram, "STT", lambda **_kw: object())
+    monkeypatch.setattr(agent_module, "build_google_llm", lambda _s: object())
+    monkeypatch.setattr(agent_module, "build_elevenlabs_tts", lambda _s: object())
+    monkeypatch.setattr(agent_module.noise_cancellation, "BVC", lambda: object())
+
+    with caplog.at_level(logging.WARNING, logger="agent"):
+        await agent_module.entrypoint(FakeCtx(proc))  # type: ignore[arg-type]
+
+    assert "error" in registered_handlers
+    assert any("429 RESOURCE_EXHAUSTED" in rec.message for rec in caplog.records)

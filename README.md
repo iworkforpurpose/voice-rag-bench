@@ -6,6 +6,8 @@ Domain-agnostic, real-time multilingual Voice RAG benchmarking platform (English
 - **Measured Benchmarks**: [voice-rag-bench.vercel.app/benchmarks](https://voice-rag-bench.vercel.app/benchmarks) · [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) · [`docs/benchmarks.json`](docs/benchmarks.json)
 - **100-Question Eval Explorer**: [voice-rag-bench.vercel.app/evals](https://voice-rag-bench.vercel.app/evals) · [`docs/eval_latest.json`](docs/eval_latest.json)
 
+![voice-rag-bench live playground, citations, telemetry waterfall, benchmarks, and evals walkthrough](docs/assets/demo-preview.gif)
+
 ---
 
 ## System Architecture
@@ -128,7 +130,7 @@ cp .env.example .env.local
 cp web/.env.example web/.env.local
 # Populate LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET, DEEPGRAM_API_KEY, GEMINI_API_KEY, ELEVEN_API_KEY
 
-# 2. Verify all 5 package suites (39 rag_core + 23 agent + 3 pipecat_parity + 18 eval + 6 web = 89 tests)
+# 2. Verify all 5 package suites (39 rag_core + 26 agent + 3 pipecat_parity + 18 eval + 6 web = 92 tests)
 (cd packages/rag_core && uv sync --locked && uv run ruff format --check . && uv run ruff check . && uv run mypy src && uv run pytest -v)
 (cd agent && uv sync --locked && uv run ruff format --check . && uv run ruff check . && uv run pytest -v)
 (cd services/pipecat_parity && uv sync --locked && uv run ruff check . && uv run pytest -v && uv run python runner.py --dry-run)
