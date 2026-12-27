@@ -27,9 +27,12 @@ class Settings(BaseSettings):
     EMBEDDING_MODEL: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
     GEMINI_MODEL: str = "gemini-3.5-flash-lite"
     ELEVEN_TTS_MODEL: str = "eleven_v4_turbo"
+    ELEVEN_TEXT_NORMALIZATION: Literal["auto", "off", "on"] = "on"
     RAG_MODE: Literal["pre_turn", "tool_call"] = "pre_turn"
     RETRIEVAL_FILLER_DELAY_MS: int = Field(default=300, gt=0)
     MAX_SESSION_SECONDS: int = Field(default=180, gt=0)
+    USER_AWAY_TIMEOUT_SECONDS: float = Field(default=35.0, gt=0.0)
+    AWAY_SHUTDOWN_GRACE_SECONDS: float = Field(default=15.0, gt=0.0)
     AGENT_NAME: str = "voice-rag-agent"
 
     @field_validator(
@@ -64,9 +67,9 @@ class Settings(BaseSettings):
         stripped = value.strip()
         return stripped or None
 
-    @field_validator("RAG_MODE", mode="before")
+    @field_validator("RAG_MODE", "ELEVEN_TEXT_NORMALIZATION", mode="before")
     @classmethod
-    def _normalize_rag_mode(cls, value: object) -> object:
+    def _normalize_lowercase_literal(cls, value: object) -> object:
         if isinstance(value, str):
             return value.strip().lower()
         return value

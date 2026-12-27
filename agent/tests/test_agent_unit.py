@@ -39,6 +39,7 @@ from agent import (
     HINGLISH_BRIDGE_PHRASES,
     PREWARM_ONNX_THREADS,
     RATE_LIMIT_FALLBACK_SPEECH,
+    STARTUP_GREETING_SPEECH,
     VoiceRagAgent,
     _resolve_pack_path,
     build_elevenlabs_tts,
@@ -118,16 +119,19 @@ class FakeRoom:
 class FakeSession:
     def __init__(self) -> None:
         self.spoken: list[tuple[str, bool, bool]] = []
+        self.spoken_audio: list[Any] = []
         self.closed = False
 
     def say(
         self,
         text: str,
         *,
+        audio: Any = None,
         allow_interruptions: bool = True,
         add_to_chat_ctx: bool = True,
     ) -> None:
         self.spoken.append((text, allow_interruptions, add_to_chat_ctx))
+        self.spoken_audio.append(audio)
 
     async def aclose(self) -> None:
         self.closed = True
@@ -749,12 +753,19 @@ def test_build_elevenlabs_tts_configures_voice_id_and_settings(
         default_tts = build_elevenlabs_tts(_make_settings())
     assert default_tts._opts.model == "eleven_v4_turbo"
     assert default_tts._opts.voice_id == elevenlabs.DEFAULT_VOICE_ID
+    assert default_tts._opts.apply_text_normalization == "on"
     assert default_tts._opts.voice_settings.stability == pytest.approx(0.45)
     assert default_tts._opts.voice_settings.similarity_boost == pytest.approx(0.75)
     assert not caplog.records
 
-    v4_tts = build_elevenlabs_tts(_make_settings(ELEVEN_TTS_MODEL="eleven_v4"))
+    v4_tts = build_elevenlabs_tts(
+        _make_settings(
+            ELEVEN_TTS_MODEL="eleven_v4",
+            ELEVEN_TEXT_NORMALIZATION="auto",
+        )
+    )
     assert v4_tts._opts.model == "eleven_v4"
+    assert v4_tts._opts.apply_text_normalization == "auto"
     assert v4_tts._opts.voice_settings.stability == pytest.approx(0.45)
     assert v4_tts._opts.voice_settings.similarity_boost == pytest.approx(0.75)
 
@@ -824,7 +835,9 @@ async def test_turn_handling_and_system_instructions() -> None:
     pre_instructions = build_system_instructions(rag_mode="pre_turn")
     assert "contractions" in pre_instructions.lower()
     assert "list" in pre_instructions.lower()
-    assert "forty-two thousand Australian dollars" in pre_instructions
+    assert "A$46,500" in pre_instructions
+    assert "7.8 CGPA" in pre_instructions
+    assert "never spell out large numbers" in pre_instructions.lower()
     assert "search_knowledge_base" not in pre_instructions
 
     tool_instructions = build_system_instructions(rag_mode="tool_call")
@@ -1005,6 +1018,7 @@ async def test_entrypoint_orders_connect_before_timeout_and_enables_bvc(
     events: list[str] = []
     captured_start_kwargs: dict[str, Any] = {}
     captured_session_kwargs: dict[str, Any] = {}
+    captured_say_calls: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
     bvc_sentinel = object()
     created_trackers: list[TurnTelemetryTracker] = []
 
@@ -1035,6 +1049,8 @@ async def test_entrypoint_orders_connect_before_timeout_and_enables_bvc(
             return FakeHandle("greeting-speech-01")
 
         def say(self, *args: Any, **kwargs: Any) -> FakeHandle:
+            events.append("session.say")
+            captured_say_calls.append((args, kwargs))
             return FakeHandle("say-speech-01")
 
         async def aclose(self) -> None:
@@ -1090,6 +1106,7 @@ async def test_entrypoint_orders_connect_before_timeout_and_enables_bvc(
 
     assert events.index("session.start") < events.index("ctx.connect")
     assert events.index("ctx.connect") < events.index("timeout_guard.started")
+    assert captured_session_kwargs["user_away_timeout"] == pytest.approx(35.0)
     assert captured_stt_kwargs["model"] == "nova-3"
     assert captured_stt_kwargs["language"] == "multi"
     assert captured_stt_kwargs["smart_format"] is True
@@ -1098,7 +1115,12 @@ async def test_entrypoint_orders_connect_before_timeout_and_enables_bvc(
     assert room_options.audio_input.noise_cancellation is bvc_sentinel
     assert len(created_trackers) == 1
     assert created_trackers[0].provider_stack["tts"] == "elevenlabs-v4-turbo"
-    assert "greeting-speech-01" in created_trackers[0]._ignored_speech_ids
+    assert "say-speech-01" in created_trackers[0]._ignored_speech_ids
+    assert any(
+        args and args[0] == STARTUP_GREETING_SPEECH and "audio" in kwargs
+        for args, kwargs in captured_say_calls
+    )
+    assert "session.generate_reply" not in events
 
 
 async def test_llm_node_fallback_grounds_text_turns_without_duplicating_audio_turns(
@@ -1297,9 +1319,11 @@ def test_rate_limit_error_detection_and_session_error_handling(
             self,
             text: str,
             *,
+            audio: Any = None,
             allow_interruptions: bool = True,
             add_to_chat_ctx: bool = True,
         ) -> Any:
+            _ = audio
             self.spoken.append((text, allow_interruptions, add_to_chat_ctx))
 
             class _Handle:
@@ -1388,8 +1412,8 @@ async def test_entrypoint_handles_429_on_greeting_without_crashing(
         def generate_reply(self, **_kwargs: Any) -> FailingGreetingHandle:
             return FailingGreetingHandle()
 
-        def say(self, *_args: Any, **_kwargs: Any) -> Any:
-            return None
+        def say(self, *_args: Any, **_kwargs: Any) -> FailingGreetingHandle:
+            return FailingGreetingHandle()
 
     class FakeRoomCtx:
         name = "test-429-room"

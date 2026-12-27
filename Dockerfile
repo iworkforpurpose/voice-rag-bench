@@ -36,6 +36,7 @@ RUN uv run python -c "from rag_core.retriever import FastEmbedder; FastEmbedder(
 # Copy domain knowledge packs and agent runtime source
 WORKDIR /app
 COPY data/packs data/packs
+COPY agent/assets agent/assets
 COPY agent/src agent/src
 
 # --- Production stage ---

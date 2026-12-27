@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import gc
+import inspect
 import json
 import logging
 import os
@@ -27,6 +28,8 @@ from livekit.agents import (
     RunContext,
     SpeechCreatedEvent,
     TurnHandlingOptions,
+    UserInputTranscribedEvent,
+    UserStateChangedEvent,
     cli,
     function_tool,
     llm,
@@ -41,6 +44,17 @@ from rag_core.models import RetrievalResult
 from rag_core.retriever import FastEmbedder, HybridRetriever
 from rag_core.voice_formatter import sanitize_voice_stream
 
+from static_audio import (
+    AWAY_CHECKIN_SPEECH,
+    ENGLISH_BRIDGE_PHRASES,
+    HINDI_BRIDGE_PHRASES,
+    HINGLISH_BRIDGE_PHRASES,
+    RATE_LIMIT_FALLBACK_SPEECH,
+    STARTUP_GREETING_SPEECH,
+    TIMEOUT_CLOSING_SPEECH,
+    TIMEOUT_WARNING_SPEECH,
+    say_with_static_audio,
+)
 from telemetry_bridge import (
     CITATIONS_TOPIC,
     TurnTelemetryTracker,
@@ -67,31 +81,7 @@ DOMAIN_KEYTERMS: list[str] = [
     "Subclass 485",
 ]
 
-ENGLISH_BRIDGE_PHRASES: tuple[str, ...] = (
-    "Let me check that for you.",
-    "One second, let me pull up those details.",
-    "Sure, let me look that up right now.",
-    "Give me just a second to check our records.",
-)
-
-HINGLISH_BRIDGE_PHRASES: tuple[str, ...] = (
-    "Ek second, main check karta hoon.",
-    "Bas ek second, main abhi dekh leta hoon.",
-    "Bilkul, ek pal mein check karke batata hoon.",
-)
-
-HINDI_BRIDGE_PHRASES: tuple[str, ...] = (
-    "एक सेकंड, मैं चेक करता हूँ।",
-    "बस एक सेकंड, मैं अभी देख लेता हूँ।",
-    "बिल्कुल, एक पल में देखकर बताता हूँ।",
-)
-
-DEFAULT_FILLER_PHRASE = ENGLISH_BRIDGE_PHRASES[0]
 PREWARM_ONNX_THREADS = 1
-RATE_LIMIT_FALLBACK_SPEECH = (
-    "I'm experiencing temporary rate limits with our response service right now. "
-    "Please pause a moment and try your question again."
-)
 
 _RATE_LIMIT_ERROR_RE = re.compile(
     r"(?:\b429\b|resource_exhausted|too many requests|rate[_ ]limit)",
@@ -239,7 +229,7 @@ def build_system_instructions(
         - Sound like a relaxed, genuine human counselor: use natural contractions like "you'll", "it's", "that's", and "I'd" in English, and conversational phrasing in Hindi or Hinglish.
         - Speak in smooth, connected sentences rather than robotic lists, numbered points, or "firstly / secondly" phrasing.
         - Keep replies brief: two to three short spoken sentences by default unless the caller asks for more detail, addressing every part of the question and keeping exact grounded figures, thresholds, and deadlines intact.
-        - Write every number, currency, test score, and date in natural spoken form—say "around forty-two thousand Australian dollars" instead of "AUD 42,000", and "six point five overall" instead of "6.5".
+        - Write numbers, currencies, scores, percentages, and years in compact digits like "A$46,500", "7.8 CGPA", "2027", and "15%" in concise plain prose (never spell out large numbers in words); speech normalization handles natural spoken pronunciation.
         - Plain spoken text only: never emit or read aloud raw Markdown, bullet symbols, pipe tables, emojis, or raw URLs.
 
 {textwrap.indent(textwrap.dedent(grounding_rules), "        ")}
@@ -300,6 +290,7 @@ def build_elevenlabs_tts(settings: Settings) -> elevenlabs.TTS:
         "model": settings.ELEVEN_TTS_MODEL,
         "api_key": settings.ELEVEN_API_KEY,
         "voice_settings": voice_settings,
+        "apply_text_normalization": settings.ELEVEN_TEXT_NORMALIZATION,
     }
     if settings.ELEVEN_VOICE_ID is not None:
         tts_kwargs["voice_id"] = settings.ELEVEN_VOICE_ID
@@ -379,7 +370,8 @@ class VoiceRagAgent(Agent):
         if session is None:
             return
         try:
-            session.say(
+            say_with_static_audio(
+                session,
                 self._select_bridge_phrase(query),
                 allow_interruptions=True,
                 add_to_chat_ctx=False,
@@ -603,6 +595,7 @@ async def run_session_timeout_guard(
     ctx: Any = None,
     max_session_seconds: float,
     warning_lead_seconds: float = 15.0,
+    audio_dir: Path | None = None,
 ) -> None:
     """Announce a polite wrap-up before MAX_SESSION_SECONDS and close cleanly at the cap."""
     if max_session_seconds <= 0:
@@ -612,8 +605,10 @@ async def run_session_timeout_guard(
         if max_session_seconds > warning_lead_seconds > 0:
             await asyncio.sleep(max_session_seconds - warning_lead_seconds)
             try:
-                session.say(
-                    "We have about fifteen seconds left in this session, so let me know if you have one final quick question.",
+                say_with_static_audio(
+                    session,
+                    TIMEOUT_WARNING_SPEECH,
+                    audio_dir=audio_dir,
                     allow_interruptions=True,
                 )
             except Exception:
@@ -623,8 +618,10 @@ async def run_session_timeout_guard(
             await asyncio.sleep(max_session_seconds)
 
         try:
-            session.say(
-                "Our session time limit has been reached. Thank you for speaking with Pacific Crest University admissions, and goodbye.",
+            say_with_static_audio(
+                session,
+                TIMEOUT_CLOSING_SPEECH,
+                audio_dir=audio_dir,
                 allow_interruptions=False,
             )
         except Exception:
@@ -635,6 +632,95 @@ async def run_session_timeout_guard(
             ctx.shutdown(reason="max_session_seconds reached")
     except asyncio.CancelledError:
         return
+
+
+class AwayShutdownController:
+    """Play a pre-synthesized check-in on user away and shut down after a grace window."""
+
+    def __init__(
+        self,
+        *,
+        session: Any,
+        grace_seconds: float = 15.0,
+        checkin_text: str = AWAY_CHECKIN_SPEECH,
+        telemetry_tracker: TurnTelemetryTracker | None = None,
+        audio_dir: Path | None = None,
+        on_task_created: Callable[[asyncio.Task[Any]], None] | None = None,
+    ) -> None:
+        self._session = session
+        self._grace_seconds = grace_seconds
+        self._checkin_text = checkin_text
+        self._telemetry_tracker = telemetry_tracker
+        self._audio_dir = audio_dir
+        self._on_task_created = on_task_created
+        self._is_away = False
+        self._shutdown_task: asyncio.Task[None] | None = None
+
+    @property
+    def shutdown_task(self) -> asyncio.Task[None] | None:
+        return self._shutdown_task
+
+    def cancel(self) -> None:
+        """Cancel any pending check-in / shutdown task immediately."""
+        if self._shutdown_task is not None and not self._shutdown_task.done():
+            self._shutdown_task.cancel()
+        self._shutdown_task = None
+
+    def on_user_state_changed(self, event: UserStateChangedEvent | Any) -> None:
+        """Start away check-in + shutdown countdown on 'away'; cancel on any other state."""
+        new_state = getattr(event, "new_state", None)
+        if new_state == "away":
+            self._is_away = True
+            if self._shutdown_task is not None and not self._shutdown_task.done():
+                return
+            task = asyncio.create_task(self._run_away_sequence())
+            self._shutdown_task = task
+            if self._on_task_created is not None:
+                self._on_task_created(task)
+            return
+
+        self._is_away = False
+        self.cancel()
+
+    def on_user_input_transcribed(
+        self,
+        event: UserInputTranscribedEvent | Any,
+    ) -> None:
+        """Cancel away shutdown immediately when any non-empty user transcript arrives."""
+        transcript = getattr(event, "transcript", "")
+        if self._is_away and isinstance(transcript, str) and transcript.strip():
+            self._is_away = False
+            self.cancel()
+
+    async def _run_away_sequence(self) -> None:
+        try:
+            try:
+                handle = say_with_static_audio(
+                    self._session,
+                    self._checkin_text,
+                    audio_dir=self._audio_dir,
+                    allow_interruptions=True,
+                )
+                if self._telemetry_tracker is not None:
+                    self._telemetry_tracker.ignore_speech(getattr(handle, "id", None))
+                if inspect.isawaitable(handle):
+                    await handle
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.debug("Away check-in announcement skipped", exc_info=True)
+
+            await asyncio.sleep(self._grace_seconds)
+
+            current_state = getattr(self._session, "user_state", None)
+            if self._is_away and (current_state is None or current_state == "away"):
+                logger.info(
+                    "Caller remained away for %.1fs after check-in; shutting down session",
+                    self._grace_seconds,
+                )
+                self._session.shutdown()
+        except asyncio.CancelledError:
+            return
 
 
 def is_rate_limit_error(exc: BaseException | None) -> bool:
@@ -702,7 +788,8 @@ def handle_session_error(
         if isinstance(err, llm.LLMError) or err_type == "llm_error":
             err.recoverable = True
         try:
-            fallback_handle = session.say(
+            fallback_handle = say_with_static_audio(
+                session,
                 RATE_LIMIT_FALLBACK_SPEECH,
                 allow_interruptions=True,
                 add_to_chat_ctx=False,
@@ -789,8 +876,16 @@ async def entrypoint(ctx: JobContext) -> None:
         tts=build_elevenlabs_tts(settings),
         vad=vad,
         turn_handling=build_turn_handling_options(rag_mode=settings.RAG_MODE),
+        user_away_timeout=settings.USER_AWAY_TIMEOUT_SECONDS,
         use_tts_aligned_transcript=True,
         tts_text_transforms=("filter_emoji",),
+    )
+
+    away_controller = AwayShutdownController(
+        session=session,
+        grace_seconds=settings.AWAY_SHUTDOWN_GRACE_SECONDS,
+        telemetry_tracker=telemetry_tracker,
+        on_task_created=_track_task,
     )
 
     def _on_speech_created(event: SpeechCreatedEvent) -> None:
@@ -816,6 +911,8 @@ async def entrypoint(ctx: JobContext) -> None:
     session.on("speech_created", _on_speech_created)
     session.on("metrics_collected", _on_metrics_collected)
     session.on("error", _on_session_error)
+    session.on("user_state_changed", away_controller.on_user_state_changed)
+    session.on("user_input_transcribed", away_controller.on_user_input_transcribed)
 
     agent = VoiceRagAgent(
         retriever=retriever,
@@ -846,21 +943,21 @@ async def entrypoint(ctx: JobContext) -> None:
     _track_task(timeout_task)
 
     def _on_session_close(_ev: Any) -> None:
+        away_controller.cancel()
         if not timeout_task.done():
             timeout_task.cancel()
 
     session.on("close", _on_session_close)
 
-    greeting_handle = session.generate_reply(
-        instructions=(
-            "Warmly greet the caller in one brief sentence as the Pacific Crest "
-            "University admissions voice assistant, mentioning you can help in "
-            "English, Hindi, or Hinglish."
-        )
+    greeting_handle = say_with_static_audio(
+        session,
+        STARTUP_GREETING_SPEECH,
+        allow_interruptions=True,
     )
     telemetry_tracker.ignore_speech(getattr(greeting_handle, "id", None))
     try:
-        await greeting_handle
+        if inspect.isawaitable(greeting_handle):
+            await greeting_handle
     except Exception as exc:
         if is_rate_limit_error(exc):
             logger.warning(
