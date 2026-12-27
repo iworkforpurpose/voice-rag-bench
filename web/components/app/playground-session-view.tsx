@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MessageSquareText, Send, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -15,6 +15,7 @@ import { AgentControlBar } from '@/components/agents-ui/agent-control-bar';
 import { TileLayout } from '@/components/agents-ui/blocks/agent-session-view-01/components/tile-view';
 import { CitationsPanel } from '@/components/playground/citations-panel';
 import { LatencyWaterfallHud } from '@/components/playground/latency-waterfall-hud';
+import { createQueuedPromptCoordinator } from '@/lib/playground-session-helpers';
 import {
   type CitationsPayload,
   SAMPLE_PROMPTS,
@@ -63,7 +64,11 @@ export function PlaygroundSessionView({
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
   const sessionStartRef = useRef<number>(Date.now());
-  const sentQueuedRef = useRef<boolean>(false);
+  const queuedCoordinator = useMemo(() => createQueuedPromptCoordinator(450), []);
+  const sendRef = useRef(send);
+  sendRef.current = send;
+  const onQueuedPromptConsumedRef = useRef(onQueuedPromptConsumed);
+  onQueuedPromptConsumedRef.current = onQueuedPromptConsumed;
 
   // Elapsed session clock
   useEffect(() => {
@@ -76,17 +81,17 @@ export function PlaygroundSessionView({
 
   // Auto-send queued pre-call prompt once the agent joins
   useEffect(() => {
-    if (!queuedPrompt || sentQueuedRef.current || !agent.isConnected) {
-      return;
-    }
-    sentQueuedRef.current = true;
-    const timer = setTimeout(() => {
-      void send(queuedPrompt.query).finally(() => {
-        onQueuedPromptConsumed();
-      });
-    }, 450);
-    return () => clearTimeout(timer);
-  }, [queuedPrompt, agent.isConnected, send, onQueuedPromptConsumed]);
+    return queuedCoordinator.schedule(
+      queuedPrompt,
+      agent.isConnected,
+      (query) => sendRef.current(query),
+      () => onQueuedPromptConsumedRef.current(),
+      (err) => {
+        console.error(err);
+        toast.error('Failed to send queued prompt to agent');
+      }
+    );
+  }, [queuedPrompt, agent.isConnected, queuedCoordinator]);
 
   // Listen to rag.citations DataChannel topic
   useDataChannel('rag.citations', (msg) => {
@@ -108,7 +113,7 @@ export function PlaygroundSessionView({
 
   const handlePromptSend = useCallback(
     async (query: string) => {
-      if (!session.isConnected || isSending) return;
+      if (!session.isConnected || !agent.isConnected || isSending) return;
       try {
         await send(query);
       } catch (err) {
@@ -116,7 +121,7 @@ export function PlaygroundSessionView({
         toast.error('Failed to send prompt to agent');
       }
     },
-    [session.isConnected, isSending, send]
+    [session.isConnected, agent.isConnected, isSending, send]
   );
 
   const handleDisconnect = useCallback(() => {
@@ -220,9 +225,15 @@ export function PlaygroundSessionView({
                 screenShare: isVideoInputSupported,
               }}
               isChatOpen={isChatOpen}
+              isChatReady={agent.isConnected}
+              chatDisabledPlaceholder="Waiting for voice agent to join..."
               isConnected={session.isConnected}
               onDisconnect={handleDisconnect}
               onIsChatOpenChange={setIsChatOpen}
+              onChatError={(err) => {
+                const desc = err instanceof Error ? err.message : 'Unable to send chat message';
+                toast.error('Failed to send message to agent', { description: desc });
+              }}
             />
           </div>
         </section>

@@ -240,10 +240,16 @@ class TurnTelemetryTracker:
             self._turn_counter += 1
             tts_ttfb_ms = round(max(0.0, float(metric.ttfb)) * 1000.0, 3)
             tts_chars = max(0, int(metric.characters_count))
+            had_stt_audio = bucket.audio_seconds > 0.0
             audio_secs = (
                 bucket.audio_seconds
-                if bucket.audio_seconds > 0.0
+                if had_stt_audio
                 else max(0.0, float(metric.audio_duration))
+            )
+            turn_provider_stack = (
+                dict(self.provider_stack)
+                if had_stt_audio
+                else {k: v for k, v in self.provider_stack.items() if k != "stt"}
             )
             turn_id = speech_id or f"turn-{self._turn_counter:04d}"
             return build_turn_telemetry(
@@ -257,7 +263,7 @@ class TurnTelemetryTracker:
                 input_tokens=bucket.input_tokens,
                 output_tokens=bucket.output_tokens,
                 tts_chars=tts_chars,
-                provider_stack=self.provider_stack,
+                provider_stack=turn_provider_stack,
             )
 
         return None

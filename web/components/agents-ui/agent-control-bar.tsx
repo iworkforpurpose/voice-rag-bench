@@ -3,7 +3,7 @@
 import { type ComponentProps, useEffect, useRef, useState } from 'react';
 import { Track } from 'livekit-client';
 import { Loader, MessageSquareTextIcon, SendHorizontal } from 'lucide-react';
-import { type MotionProps, motion } from 'motion/react';
+import { AnimatePresence, type MotionProps, motion } from 'motion/react';
 import { useChat, useSessionContext } from '@livekit/components-react';
 import { AgentDisconnectButton } from '@/components/agents-ui/agent-disconnect-button';
 import { AgentTrackControl } from '@/components/agents-ui/agent-track-control';
@@ -18,6 +18,7 @@ import {
   useInputControls,
   usePublishPermissions,
 } from '@/hooks/agents-ui/use-agent-control-bar';
+import { resolveChatInputState, resolveEffectiveChatOpen } from '@/lib/playground-session-helpers';
 import { cn } from '@/lib/shadcn/utils';
 
 const LK_TOGGLE_VARIANT_1 = [
@@ -63,27 +64,47 @@ const MOTION_PROPS: MotionProps = {
 
 interface AgentChatInputProps {
   chatOpen: boolean;
-  onSend?: (message: string) => void;
+  chatReady?: boolean;
+  disabledPlaceholder?: string;
+  onSend?: (message: string) => Promise<void> | void;
+  onSendError?: (error: unknown) => void;
   className?: string;
 }
 
-function AgentChatInput({ chatOpen, onSend = async () => {}, className }: AgentChatInputProps) {
+function AgentChatInput({
+  chatOpen,
+  chatReady = true,
+  disabledPlaceholder = 'Waiting for voice agent to join...',
+  onSend = async () => {},
+  onSendError,
+  className,
+}: AgentChatInputProps) {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const [isSending, setIsSending] = useState(false);
   const [message, setMessage] = useState<string>('');
-  const isDisabled = isSending || message.trim().length === 0;
+  const [sendError, setSendError] = useState<string | null>(null);
+  const inputState = resolveChatInputState({
+    isChatOpen: chatOpen,
+    isAgentConnected: chatReady,
+    isSending,
+    waitingPlaceholder: disabledPlaceholder,
+  });
+  const isSendButtonDisabled = inputState.disabled || message.trim().length === 0;
 
   const handleSend = async () => {
-    if (isDisabled) {
+    if (isSendButtonDisabled) {
       return;
     }
 
     try {
+      setSendError(null);
       setIsSending(true);
       await onSend(message.trim());
       setMessage('');
     } catch (error) {
-      console.error(error);
+      const msg = error instanceof Error ? error.message : 'Failed to send message';
+      setSendError(msg);
+      onSendError?.(error);
     } finally {
       setIsSending(false);
     }
@@ -92,43 +113,55 @@ function AgentChatInput({ chatOpen, onSend = async () => {}, className }: AgentC
   const handleKeyDown = async (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      handleSend();
+      await handleSend();
     }
   };
 
   const handleButtonClick = async () => {
-    if (isDisabled) return;
+    if (isSendButtonDisabled) return;
     await handleSend();
   };
 
   useEffect(() => {
-    if (!chatOpen) return;
-    // the input is only enabled while chat is open, so focus it once it opens
+    if (!chatOpen || !chatReady) return;
+    // Focus only when chat is open and the voice agent has joined.
     inputRef.current?.focus();
-  }, [chatOpen]);
+  }, [chatOpen, chatReady]);
 
   return (
-    <div className={cn('mb-3 flex grow items-end gap-2 rounded-md pl-1 text-sm', className)}>
-      <textarea
-        ref={inputRef}
-        value={message}
-        disabled={!chatOpen || isSending}
-        placeholder="Type something..."
-        onKeyDown={handleKeyDown}
-        onChange={(e) => setMessage(e.target.value)}
-        className="field-sizing-content max-h-16 min-h-8 flex-1 resize-none [scrollbar-width:thin] py-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-      />
-      <Button
-        size="icon"
-        type="button"
-        disabled={isDisabled}
-        variant={isDisabled ? 'secondary' : 'default'}
-        title={isSending ? 'Sending...' : 'Send'}
-        onClick={handleButtonClick}
-        className="self-end disabled:cursor-not-allowed"
-      >
-        {isSending ? <Loader className="animate-spin" /> : <SendHorizontal />}
-      </Button>
+    <div className={cn('mb-3 flex w-full grow flex-col gap-1', className)}>
+      <div className="flex grow items-end gap-2 rounded-md pl-1 text-sm">
+        <textarea
+          ref={inputRef}
+          aria-label="Message the voice agent"
+          value={message}
+          disabled={inputState.disabled}
+          placeholder={inputState.placeholder}
+          onKeyDown={handleKeyDown}
+          onChange={(e) => {
+            if (sendError) setSendError(null);
+            setMessage(e.target.value);
+          }}
+          className="field-sizing-content max-h-16 min-h-8 flex-1 resize-none [scrollbar-width:thin] py-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+        />
+        <Button
+          size="icon"
+          type="button"
+          disabled={isSendButtonDisabled}
+          variant={isSendButtonDisabled ? 'secondary' : 'default'}
+          title={isSending ? 'Sending...' : 'Send'}
+          aria-label={isSending ? 'Sending message' : 'Send message'}
+          onClick={handleButtonClick}
+          className="self-end disabled:cursor-not-allowed"
+        >
+          {isSending ? <Loader className="animate-spin" /> : <SendHorizontal />}
+        </Button>
+      </div>
+      {sendError && (
+        <p role="alert" className="text-destructive px-1 text-xs">
+          {sendError}
+        </p>
+      )}
     </div>
   );
 }
@@ -205,6 +238,12 @@ export interface AgentControlBarProps extends UseInputControlsProps {
    * @default false
    */
   isChatOpen?: boolean;
+  /** Whether the agent is connected and ready to receive text input (defaults to `isConnected`). */
+  isChatReady?: boolean;
+  /** Placeholder displayed while `isChatReady` is false. */
+  chatDisabledPlaceholder?: string;
+  /** The callback for when sending a chat message fails. */
+  onChatError?: (error: unknown) => void;
   /** The callback for when the user disconnects. */
   onDisconnect?: () => void;
   /** The callback for when the chat is opened or closed. */
@@ -239,9 +278,12 @@ export interface AgentControlBarProps extends UseInputControlsProps {
 export function AgentControlBar({
   variant = 'default',
   controls,
-  isChatOpen = false,
+  isChatOpen: isChatOpenProp,
+  isChatReady: isChatReadyProp,
+  chatDisabledPlaceholder,
   isConnected: isConnectedProp,
   saveUserChoices = true,
+  onChatError,
   onDisconnect,
   onDeviceError,
   onIsChatOpenChange,
@@ -251,8 +293,15 @@ export function AgentControlBar({
   const { send } = useChat();
   const session = useSessionContext();
   const isConnected = isConnectedProp ?? session.isConnected;
+  const isChatReady = isChatReadyProp ?? isConnected;
   const publishPermissions = usePublishPermissions();
-  const [isChatOpenUncontrolled, setIsChatOpenUncontrolled] = useState(isChatOpen);
+  const isControlledChatOpen = isChatOpenProp !== undefined || onIsChatOpenChange !== undefined;
+  const [isChatOpenUncontrolled, setIsChatOpenUncontrolled] = useState(Boolean(isChatOpenProp));
+  const effectiveChatOpen = resolveEffectiveChatOpen({
+    isControlled: isControlledChatOpen,
+    isChatOpenProp,
+    isChatOpenUncontrolled,
+  });
   const {
     microphoneTrack,
     cameraToggle,
@@ -293,18 +342,26 @@ export function AgentControlBar({
       )}
       {...props}
     >
-      <motion.div
-        {...MOTION_PROPS}
-        inert={!(isChatOpen || isChatOpenUncontrolled)}
-        animate={isChatOpen || isChatOpenUncontrolled ? 'visible' : 'hidden'}
-        className="border-input/50 flex w-full items-start overflow-hidden border-b"
-      >
-        <AgentChatInput
-          chatOpen={isChatOpen || isChatOpenUncontrolled}
-          onSend={handleSendMessage}
-          className={cn(variant === 'livekit' && '[&_button]:rounded-full')}
-        />
-      </motion.div>
+      <AnimatePresence initial={false}>
+        {effectiveChatOpen && (
+          <motion.div
+            key="agent-chat-input"
+            {...MOTION_PROPS}
+            exit="hidden"
+            animate="visible"
+            className="border-input/50 flex w-full items-start overflow-hidden border-b"
+          >
+            <AgentChatInput
+              chatOpen={effectiveChatOpen}
+              chatReady={isChatReady}
+              disabledPlaceholder={chatDisabledPlaceholder}
+              onSend={handleSendMessage}
+              onSendError={onChatError}
+              className={cn(variant === 'livekit' && '[&_button]:rounded-full')}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <div className="flex gap-1">
         <div className="flex grow gap-1">
@@ -369,11 +426,11 @@ export function AgentControlBar({
           {visibleControls.chat && (
             <Toggle
               variant={variant === 'outline' ? 'outline' : 'default'}
-              pressed={isChatOpen || isChatOpenUncontrolled}
+              pressed={effectiveChatOpen}
               aria-label="Toggle transcript"
               onPressedChange={(state) => {
-                if (!onIsChatOpenChange) setIsChatOpenUncontrolled(state);
-                else onIsChatOpenChange(state);
+                if (!isControlledChatOpen) setIsChatOpenUncontrolled(state);
+                onIsChatOpenChange?.(state);
               }}
               className={agentTrackToggleVariants({
                 variant: variant === 'outline' ? 'outline' : 'default',

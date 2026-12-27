@@ -605,6 +605,23 @@ def test_telemetry_latency_and_unit_cost_estimation() -> None:
     assert e2e == 654.0
     assert not hasattr(DEFAULT_PRICING, "avatar_per_min_usd")
 
+    assert DEFAULT_PRICING.stt_per_min_usd["deepgram-nova-3-multi"] == 0.0092
+    assert DEFAULT_PRICING.stt_per_min_usd["deepgram-flux-multi"] == 0.0078
+    assert DEFAULT_PRICING.tts_per_1k_chars_usd["elevenlabs-flash-v2.5"] == 0.040
+    assert DEFAULT_PRICING.tts_per_1k_chars_usd["elevenlabs-turbo-v2.5"] == 0.040
+    assert DEFAULT_PRICING.tts_per_1k_chars_usd["elevenlabs-v4-turbo"] == 0.040
+    assert DEFAULT_PRICING.tts_per_1k_chars_usd["elevenlabs-v4"] == 0.080
+    assert (
+        DEFAULT_PRICING.llm_per_1m_tokens_usd["gemini-flash"].input_per_1m_tokens_usd
+        == 0.30
+    )
+    assert (
+        DEFAULT_PRICING.llm_per_1m_tokens_usd["gemini-flash"].output_per_1m_tokens_usd
+        == 2.50
+    )
+    assert DEFAULT_PRICING.runtime_per_min_usd["livekit-cloud"] == 0.010
+    assert DEFAULT_PRICING.runtime_per_min_usd["pipecat-cloud"] == 0.010
+
     stack = {
         "stt": "deepgram-nova-3-multi",
         "llm": "gemini-flash",
@@ -615,8 +632,8 @@ def test_telemetry_latency_and_unit_cost_estimation() -> None:
         (30.0 / 60.0) * DEFAULT_PRICING.stt_per_min_usd["deepgram-nova-3-multi"]
         + (30.0 / 60.0) * DEFAULT_PRICING.runtime_per_min_usd["livekit-cloud"]
         + (400 / 1000.0) * DEFAULT_PRICING.tts_per_1k_chars_usd["elevenlabs-flash-v2.5"]
-        + (1500 / 1_000_000.0) * 0.10
-        + (120 / 1_000_000.0) * 0.40,
+        + (1500 / 1_000_000.0) * 0.30
+        + (120 / 1_000_000.0) * 2.50,
         8,
     )
     telemetry = build_turn_telemetry(
@@ -651,11 +668,11 @@ def test_telemetry_latency_and_unit_cost_estimation() -> None:
         avg_tts_chars_per_turn=250,
     )
     expected_per_min = round(
-        0.0065
+        0.0078
         + 0.010
-        + (500 / 1000.0) * 0.100
-        + (2000 / 1_000_000.0) * 0.10
-        + (200 / 1_000_000.0) * 0.40,
+        + (500 / 1000.0) * 0.080
+        + (2000 / 1_000_000.0) * 0.30
+        + (200 / 1_000_000.0) * 2.50,
         6,
     )
     assert per_min == expected_per_min
@@ -666,6 +683,26 @@ def test_telemetry_latency_and_unit_cost_estimation() -> None:
     assert (
         DEFAULT_PRICING.tts_per_1k_chars_usd["elevenlabs-v4-turbo"]
         == DEFAULT_PRICING.tts_per_1k_chars_usd["elevenlabs-flash-v2.5"]
+    )
+
+    # Typed text turns omit STT from provider_stack and incur zero STT cost.
+    text_turn_cost = estimate_turn_cost_usd(
+        audio_seconds=6.0,
+        input_tokens=1000,
+        output_tokens=100,
+        tts_chars=200,
+        provider_stack={
+            "llm": "gemini-flash",
+            "tts": "elevenlabs-v4-turbo",
+            "runtime": "livekit-cloud",
+        },
+    )
+    assert text_turn_cost == round(
+        (6.0 / 60.0) * 0.010
+        + (200 / 1000.0) * 0.040
+        + (1000 / 1_000_000.0) * 0.30
+        + (100 / 1_000_000.0) * 2.50,
+        8,
     )
 
     with pytest.raises(ValueError, match="Unknown stt provider"):

@@ -544,8 +544,8 @@
             "mean": 40262.1,
             "total": 402621
           },
-          "tts_cost_per_minute_usd": 0.072,
-          "voice_stack_cost_per_minute_usd": 0.087704
+          "tts_cost_per_minute_usd": 0.0384,
+          "voice_stack_cost_per_minute_usd": 0.05958
         },
         "eleven_turbo_v2_5": {
           "label": "ElevenLabs Turbo v2.5",
@@ -569,8 +569,8 @@
             "mean": 39959.2,
             "total": 399592
           },
-          "tts_cost_per_minute_usd": 0.072,
-          "voice_stack_cost_per_minute_usd": 0.087704
+          "tts_cost_per_minute_usd": 0.0384,
+          "voice_stack_cost_per_minute_usd": 0.05958
         },
         "eleven_v4_turbo": {
           "label": "ElevenLabs v4 Turbo",
@@ -594,8 +594,8 @@
             "mean": 44682.2,
             "total": 446822
           },
-          "tts_cost_per_minute_usd": 0.072,
-          "voice_stack_cost_per_minute_usd": 0.087704
+          "tts_cost_per_minute_usd": 0.0384,
+          "voice_stack_cost_per_minute_usd": 0.05958
         },
         "eleven_v4": {
           "label": "ElevenLabs v4",
@@ -619,8 +619,8 @@
             "mean": 44598.5,
             "total": 445985
           },
-          "tts_cost_per_minute_usd": 0.096,
-          "voice_stack_cost_per_minute_usd": 0.111704
+          "tts_cost_per_minute_usd": 0.0768,
+          "voice_stack_cost_per_minute_usd": 0.09798
         }
       },
       "comparisons_vs_flash": {
@@ -642,16 +642,16 @@
           "ttfb_p50_delta_ms": 841.456,
           "ttfb_p95_delta_ms": 1105.258,
           "ttfb_mean_delta_ms": 887.687,
-          "tts_cost_delta_per_minute_usd": 0.024,
-          "stack_cost_delta_per_minute_usd": 0.024
+          "tts_cost_delta_per_minute_usd": 0.0384,
+          "stack_cost_delta_per_minute_usd": 0.0384
         }
       },
       "comparison_v4_minus_flash": {
         "ttfb_p50_delta_ms": 841.456,
         "ttfb_p95_delta_ms": 1105.258,
         "ttfb_mean_delta_ms": 887.687,
-        "tts_cost_delta_per_minute_usd": 0.024,
-        "stack_cost_delta_per_minute_usd": 0.024
+        "tts_cost_delta_per_minute_usd": 0.0384,
+        "stack_cost_delta_per_minute_usd": 0.0384
       },
       "per_sample": [
         {
@@ -2590,15 +2590,15 @@
           "tts": "elevenlabs-flash-v2.5",
           "runtime": "livekit-cloud"
         },
-        "cost_per_minute_usd": 0.087704,
-        "monthly_1000_min_usd": 87.7,
-        "monthly_10000_min_usd": 877.04,
+        "cost_per_minute_usd": 0.05958,
+        "monthly_1000_min_usd": 59.58,
+        "monthly_10000_min_usd": 595.8,
         "cost_breakdown_per_minute_usd": {
-          "stt": 0.0052,
-          "llm": 0.000504,
-          "tts": 0.072,
+          "stt": 0.0092,
+          "llm": 0.00198,
+          "tts": 0.0384,
           "runtime": 0.01,
-          "total": 0.087704
+          "total": 0.05958
         },
         "measured_latency": null
       },
@@ -2620,15 +2620,15 @@
           "tts": "elevenlabs-turbo-v2.5",
           "runtime": "livekit-cloud"
         },
-        "cost_per_minute_usd": 0.087704,
-        "monthly_1000_min_usd": 87.7,
-        "monthly_10000_min_usd": 877.04,
+        "cost_per_minute_usd": 0.05958,
+        "monthly_1000_min_usd": 59.58,
+        "monthly_10000_min_usd": 595.8,
         "cost_breakdown_per_minute_usd": {
-          "stt": 0.0052,
-          "llm": 0.000504,
-          "tts": 0.072,
+          "stt": 0.0092,
+          "llm": 0.00198,
+          "tts": 0.0384,
           "runtime": 0.01,
-          "total": 0.087704
+          "total": 0.05958
         },
         "measured_latency": null
       },
@@ -2650,15 +2650,15 @@
           "tts": "elevenlabs-v4-turbo",
           "runtime": "livekit-cloud"
         },
-        "cost_per_minute_usd": 0.087704,
-        "monthly_1000_min_usd": 87.7,
-        "monthly_10000_min_usd": 877.04,
+        "cost_per_minute_usd": 0.05958,
+        "monthly_1000_min_usd": 59.58,
+        "monthly_10000_min_usd": 595.8,
         "cost_breakdown_per_minute_usd": {
-          "stt": 0.0052,
-          "llm": 0.000504,
-          "tts": 0.072,
+          "stt": 0.0092,
+          "llm": 0.00198,
+          "tts": 0.0384,
           "runtime": 0.01,
-          "total": 0.087704
+          "total": 0.05958
         },
         "measured_latency": null
       },
@@ -2680,15 +2680,15 @@
           "tts": "elevenlabs-v4",
           "runtime": "livekit-cloud"
         },
-        "cost_per_minute_usd": 0.111704,
-        "monthly_1000_min_usd": 111.7,
-        "monthly_10000_min_usd": 1117.04,
+        "cost_per_minute_usd": 0.09798,
+        "monthly_1000_min_usd": 97.98,
+        "monthly_10000_min_usd": 979.8,
         "cost_breakdown_per_minute_usd": {
-          "stt": 0.0052,
-          "llm": 0.000504,
-          "tts": 0.096,
+          "stt": 0.0092,
+          "llm": 0.00198,
+          "tts": 0.0768,
           "runtime": 0.01,
-          "total": 0.111704
+          "total": 0.09798
         },
         "measured_latency": null
       },
@@ -2710,15 +2710,15 @@
           "tts": "elevenlabs-flash-v2.5",
           "runtime": "livekit-cloud"
         },
-        "cost_per_minute_usd": 0.089004,
-        "monthly_1000_min_usd": 89.0,
-        "monthly_10000_min_usd": 890.04,
+        "cost_per_minute_usd": 0.05818,
+        "monthly_1000_min_usd": 58.18,
+        "monthly_10000_min_usd": 581.8,
         "cost_breakdown_per_minute_usd": {
-          "stt": 0.0065,
-          "llm": 0.000504,
-          "tts": 0.072,
+          "stt": 0.0078,
+          "llm": 0.00198,
+          "tts": 0.0384,
           "runtime": 0.01,
-          "total": 0.089004
+          "total": 0.05818
         },
         "measured_latency": null
       },
@@ -2740,15 +2740,15 @@
           "tts": "elevenlabs-turbo-v2.5",
           "runtime": "livekit-cloud"
         },
-        "cost_per_minute_usd": 0.089004,
-        "monthly_1000_min_usd": 89.0,
-        "monthly_10000_min_usd": 890.04,
+        "cost_per_minute_usd": 0.05818,
+        "monthly_1000_min_usd": 58.18,
+        "monthly_10000_min_usd": 581.8,
         "cost_breakdown_per_minute_usd": {
-          "stt": 0.0065,
-          "llm": 0.000504,
-          "tts": 0.072,
+          "stt": 0.0078,
+          "llm": 0.00198,
+          "tts": 0.0384,
           "runtime": 0.01,
-          "total": 0.089004
+          "total": 0.05818
         },
         "measured_latency": null
       },
@@ -2770,15 +2770,15 @@
           "tts": "elevenlabs-v4-turbo",
           "runtime": "livekit-cloud"
         },
-        "cost_per_minute_usd": 0.089004,
-        "monthly_1000_min_usd": 89.0,
-        "monthly_10000_min_usd": 890.04,
+        "cost_per_minute_usd": 0.05818,
+        "monthly_1000_min_usd": 58.18,
+        "monthly_10000_min_usd": 581.8,
         "cost_breakdown_per_minute_usd": {
-          "stt": 0.0065,
-          "llm": 0.000504,
-          "tts": 0.072,
+          "stt": 0.0078,
+          "llm": 0.00198,
+          "tts": 0.0384,
           "runtime": 0.01,
-          "total": 0.089004
+          "total": 0.05818
         },
         "measured_latency": null
       },
@@ -2800,15 +2800,15 @@
           "tts": "elevenlabs-v4",
           "runtime": "livekit-cloud"
         },
-        "cost_per_minute_usd": 0.113004,
-        "monthly_1000_min_usd": 113.0,
-        "monthly_10000_min_usd": 1130.04,
+        "cost_per_minute_usd": 0.09658,
+        "monthly_1000_min_usd": 96.58,
+        "monthly_10000_min_usd": 965.8,
         "cost_breakdown_per_minute_usd": {
-          "stt": 0.0065,
-          "llm": 0.000504,
-          "tts": 0.096,
+          "stt": 0.0078,
+          "llm": 0.00198,
+          "tts": 0.0768,
           "runtime": 0.01,
-          "total": 0.113004
+          "total": 0.09658
         },
         "measured_latency": null
       }

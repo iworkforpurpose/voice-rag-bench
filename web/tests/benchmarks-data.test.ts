@@ -22,4 +22,14 @@ test('getBenchmarksData loads honest measured benchmarks and pricing-only unit e
     assert.equal(cfg.measured_latency, null);
     assert.ok(cfg.cost_per_minute_usd > 0);
   }
+  const novaV4Turbo = data.unit_economics.configurations.find(
+    (c) => c.id === 'nova-3-multi__elevenlabs-v4-turbo'
+  );
+  assert.ok(novaV4Turbo);
+  assert.equal(novaV4Turbo.cost_per_minute_usd, 0.05958);
+  const fluxFlash = data.unit_economics.configurations.find(
+    (c) => c.id === 'flux-multi__elevenlabs-flash-v2.5'
+  );
+  assert.ok(fluxFlash);
+  assert.equal(fluxFlash.cost_per_minute_usd, 0.05818);
 });

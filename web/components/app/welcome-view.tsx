@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, Mic, ShieldAlert, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { copyTextSafely } from '@/lib/playground-session-helpers';
 import { SAMPLE_PROMPTS, type SamplePrompt } from '@/lib/playground-types';
 import { cn } from '@/lib/shadcn/utils';
 
@@ -25,20 +26,29 @@ export function WelcomeView({
   ...props
 }: React.ComponentProps<'div'> & WelcomeViewProps) {
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleChipClick = async (prompt: SamplePrompt) => {
     const next = selectedPrompt?.id === prompt.id ? null : prompt;
     onSelectPrompt(next);
-    if (next && typeof navigator !== 'undefined' && navigator.clipboard) {
-      try {
-        await navigator.clipboard.writeText(prompt.query);
-        setCopiedId(prompt.id);
-        setTimeout(() => {
-          setCopiedId((prev) => (prev === prompt.id ? null : prev));
-        }, 1800);
-      } catch {
-        // Ignore clipboard errors in restricted contexts.
+    if (!next) return;
+    const copied = await copyTextSafely(prompt.query);
+    if (copied) {
+      setCopiedId(prompt.id);
+      if (copyTimerRef.current !== null) {
+        clearTimeout(copyTimerRef.current);
       }
+      copyTimerRef.current = setTimeout(() => {
+        setCopiedId((prev) => (prev === prompt.id ? null : prev));
+      }, 1800);
     }
   };
 

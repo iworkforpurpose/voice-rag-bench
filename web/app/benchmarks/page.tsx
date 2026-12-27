@@ -506,7 +506,9 @@ export default async function BenchmarksPage() {
                             data-label="TTS $/min"
                             className={cn(
                               'px-4 py-2.5 text-right font-mono',
-                              stats.tts_cost_per_minute_usd <= 0.072 &&
+                              flashModel &&
+                                stats.tts_cost_per_minute_usd <=
+                                  flashModel.tts_cost_per_minute_usd &&
                                 'font-semibold text-emerald-400'
                             )}
                           >
@@ -530,7 +532,10 @@ export default async function BenchmarksPage() {
                   while keeping v4 dialogue prosody and 129-language support
                 </span>
                 <span className="font-mono text-[11px] text-emerald-400">
-                  Flash / Turbo v2.5 / v4 Turbo TTS: $0.0720/min (vs. $0.0960/min for v4)
+                  Flash / Turbo v2.5 / v4 Turbo TTS:{' '}
+                  {flashModel ? `${formatCostPerMin(flashModel.tts_cost_per_minute_usd)}/min` : '—'}{' '}
+                  (vs. {v4Model ? `${formatCostPerMin(v4Model.tts_cost_per_minute_usd)}/min` : '—'}{' '}
+                  for v4)
                 </span>
               </div>
             </section>

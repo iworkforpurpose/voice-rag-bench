@@ -1,5 +1,6 @@
 'use client';
 
+import { useCallback } from 'react';
 import { useTheme } from 'next-themes';
 import { AnimatePresence, motion } from 'motion/react';
 import { useSessionContext } from '@livekit/components-react';
@@ -49,6 +50,9 @@ export function ViewController({
 }: ViewControllerProps) {
   const { isConnected } = useSessionContext();
   const { resolvedTheme } = useTheme();
+  const handleQueuedPromptConsumed = useCallback(() => {
+    onSelectPrompt(null);
+  }, [onSelectPrompt]);
 
   return (
     <AnimatePresence mode="wait">
@@ -70,7 +74,7 @@ export function ViewController({
           themeMode={resolvedTheme === 'light' ? 'light' : 'dark'}
           isVideoInputSupported={isVideoInputSupported}
           queuedPrompt={selectedPrompt}
-          onQueuedPromptConsumed={() => onSelectPrompt(null)}
+          onQueuedPromptConsumed={handleQueuedPromptConsumed}
           onSessionEnded={onSessionEnded}
         />
       )}

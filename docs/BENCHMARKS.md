@@ -34,14 +34,14 @@ Measured live streaming **Time-To-First-Audio-Byte (`ttfb_ms`)** and total synth
 
 | Model | Streaming Endpoint | TTFB p50 | TTFB p95 | Delta vs. Flash | Total Synth p50 | Total Synth p95 | Audio Bytes | Published TTS $/min |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **`eleven_flash_v2_5`** | `POST /v1/text-to-speech/{voice_id}/stream` | **193.672 ms** | **204.482 ms** | Baseline | **332.505 ms** | **385.352 ms** | 402,621 B | **$0.0720** |
-| **`eleven_turbo_v2_5`** | `POST /v1/text-to-speech/{voice_id}/stream` | 316.275 ms | 384.363 ms | +122.603 ms | 335.548 ms | 394.535 ms | 399,592 B | **$0.0720** |
-| **`eleven_v4_turbo`** | `POST /v1/text-to-dialogue/stream` | 337.651 ms | 455.272 ms | +143.979 ms | 1,483.945 ms | 2,213.802 ms | 446,822 B | **$0.0720** |
-| **`eleven_v4`** | `POST /v1/text-to-dialogue/stream` | 1,035.128 ms | 1,309.740 ms | +841.456 ms | 3,752.668 ms | 5,218.325 ms | 445,985 B | $0.0960 |
+| **`eleven_flash_v2_5`** | `POST /v1/text-to-speech/{voice_id}/stream` | **193.672 ms** | **204.482 ms** | Baseline | **332.505 ms** | **385.352 ms** | 402,621 B | **$0.0384** |
+| **`eleven_turbo_v2_5`** | `POST /v1/text-to-speech/{voice_id}/stream` | 316.275 ms | 384.363 ms | +122.603 ms | 335.548 ms | 394.535 ms | 399,592 B | **$0.0384** |
+| **`eleven_v4_turbo`** | `POST /v1/text-to-dialogue/stream` | 337.651 ms | 455.272 ms | +143.979 ms | 1,483.945 ms | 2,213.802 ms | 446,822 B | **$0.0384** |
+| **`eleven_v4`** | `POST /v1/text-to-dialogue/stream` | 1,035.128 ms | 1,309.740 ms | +841.456 ms | 3,752.668 ms | 5,218.325 ms | 445,985 B | $0.0768 |
 
 - **Production Default Decision (`eleven_v4` -> `eleven_v4_turbo`)**:
-  - `eleven_v4` delivers dialogue prosody at a steep **+841.5 ms p50 TTFB** penalty (`1,035.1 ms` vs. `193.7 ms`) and `+$0.0240/min` cost.
-  - **`eleven_v4_turbo`** is now the default `ELEVEN_TTS_MODEL` in `rag_core.config.Settings`, `.env.example`, and `agent/.env.example`: it routes through the exact same `POST /v1/text-to-dialogue/stream` endpoint (retaining 129-language support and dialogue prosody) while cutting p50 TTFB by **697.5 ms** (`337.7 ms` vs. `1,035.1 ms`), p95 TTFB by **854.5 ms** (`455.3 ms` vs. `1,309.7 ms`), and reducing TTS COGS by **-25%** (`$0.0720/min` vs. `$0.0960/min`; `$0.087704/min` blended stack with Nova-3 Multi).
+  - `eleven_v4` delivers dialogue prosody at a steep **+841.5 ms p50 TTFB** penalty (`1,035.1 ms` vs. `193.7 ms`) and `+$0.0384/min` cost.
+  - **`eleven_v4_turbo`** is now the default `ELEVEN_TTS_MODEL` in `rag_core.config.Settings`, `.env.example`, and `agent/.env.example`: it routes through the exact same `POST /v1/text-to-dialogue/stream` endpoint (retaining 129-language support and dialogue prosody) while cutting p50 TTFB by **697.5 ms** (`337.7 ms` vs. `1,035.1 ms`), p95 TTFB by **854.5 ms** (`455.3 ms` vs. `1,309.7 ms`), and reducing TTS COGS by **-50%** (`$0.0384/min` vs. `$0.0768/min`; `$0.059580/min` blended stack with Nova-3 Multi).
   - **`eleven_flash_v2_5`** remains the absolute latency floor (`193.7 ms` p50 / `204.5 ms` p95 TTFB; `332.5 ms` total synthesis).
 
 ---
@@ -83,10 +83,10 @@ Computed deterministically via `rag_core.telemetry.estimate_cost_per_minute_usd`
 
 | Voice Stack | STT ($/min) | LLM ($/min) | TTS ($/min) | Runtime ($/min) | **Blended $/min** | **1,000 min/mo** | **10,000 min/mo** |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Deepgram Nova-3 Multi + Gemini Flash + Flash v2.5 / Turbo v2.5 / v4 Turbo** | $0.0052 | $0.000504 | $0.0720 | $0.0100 | **$0.087704** | **$87.70** | **$877.04** |
-| **Deepgram Flux Multi + Gemini Flash + Flash v2.5 / Turbo v2.5 / v4 Turbo** | $0.0065 | $0.000504 | $0.0720 | $0.0100 | $0.089004 | $89.00 | $890.04 |
-| **Deepgram Nova-3 Multi + Gemini Flash + ElevenLabs v4** | $0.0052 | $0.000504 | $0.0960 | $0.0100 | $0.111704 | $111.70 | $1,117.04 |
-| **Deepgram Flux Multi + Gemini Flash + ElevenLabs v4** | $0.0065 | $0.000504 | $0.0960 | $0.0100 | $0.113004 | $113.00 | $1,130.04 |
+| **Deepgram Flux Multi + Gemini Flash + Flash v2.5 / Turbo v2.5 / v4 Turbo** | $0.0078 | $0.001980 | $0.0384 | $0.0100 | **$0.058180** | **$58.18** | **$581.80** |
+| **Deepgram Nova-3 Multi + Gemini Flash + Flash v2.5 / Turbo v2.5 / v4 Turbo** | $0.0092 | $0.001980 | $0.0384 | $0.0100 | $0.059580 | $59.58 | $595.80 |
+| **Deepgram Flux Multi + Gemini Flash + ElevenLabs v4** | $0.0078 | $0.001980 | $0.0768 | $0.0100 | $0.096580 | $96.58 | $965.80 |
+| **Deepgram Nova-3 Multi + Gemini Flash + ElevenLabs v4** | $0.0092 | $0.001980 | $0.0768 | $0.0100 | $0.097980 | $97.98 | $979.80 |
 
 ### Framework Decoupling Parity (`services/pipecat_parity/`)
 

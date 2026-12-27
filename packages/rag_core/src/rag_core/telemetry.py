@@ -27,19 +27,19 @@ class PricingTable(BaseModel, frozen=True):
 
 DEFAULT_PRICING = PricingTable(
     stt_per_min_usd={
-        "deepgram-nova-3-multi": 0.0052,
-        "deepgram-flux-multi": 0.0065,
+        "deepgram-nova-3-multi": 0.0092,
+        "deepgram-flux-multi": 0.0078,
     },
     tts_per_1k_chars_usd={
-        "elevenlabs-flash-v2.5": 0.075,
-        "elevenlabs-turbo-v2.5": 0.075,
-        "elevenlabs-v4-turbo": 0.075,
-        "elevenlabs-v4": 0.100,
+        "elevenlabs-flash-v2.5": 0.040,
+        "elevenlabs-turbo-v2.5": 0.040,
+        "elevenlabs-v4-turbo": 0.040,
+        "elevenlabs-v4": 0.080,
     },
     llm_per_1m_tokens_usd={
         "gemini-flash": LLMPricing(
-            input_per_1m_tokens_usd=0.10,
-            output_per_1m_tokens_usd=0.40,
+            input_per_1m_tokens_usd=0.30,
+            output_per_1m_tokens_usd=2.50,
         ),
     },
     runtime_per_min_usd={

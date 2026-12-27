@@ -1427,3 +1427,138 @@ async def test_entrypoint_handles_429_on_greeting_without_crashing(
 
     assert "error" in registered_handlers
     assert any("429 RESOURCE_EXHAUSTED" in rec.message for rec in caplog.records)
+
+
+def test_telemetry_tracker_typed_turn_does_not_charge_stt_cost() -> None:
+    from rag_core.telemetry import DEFAULT_PRICING, estimate_turn_cost_usd
+
+    tracker = TurnTelemetryTracker(
+        provider_stack={
+            "stt": "deepgram-nova-3-multi",
+            "llm": "gemini-flash",
+            "tts": "elevenlabs-v4-turbo",
+            "runtime": "livekit-cloud",
+        }
+    )
+
+    # Typed text turn: no STTMetrics received, only LLM + TTS metrics.
+    tracker.record_rag_ms(11.3)
+    assert (
+        tracker.handle_metric(
+            metrics.LLMMetrics(
+                label="google",
+                request_id="llm-text-1",
+                timestamp=1.0,
+                duration=0.95,
+                ttft=0.90,
+                cancelled=False,
+                completion_tokens=80,
+                prompt_tokens=1100,
+                prompt_cached_tokens=0,
+                total_tokens=1180,
+                tokens_per_second=84.0,
+                speech_id="typed-01",
+            )
+        )
+        is None
+    )
+    typed_telemetry = tracker.handle_metric(
+        metrics.TTSMetrics(
+            label="elevenlabs",
+            request_id="tts-text-1",
+            timestamp=1.4,
+            ttfb=0.19,
+            duration=1.2,
+            audio_duration=6.0,
+            cancelled=False,
+            characters_count=200,
+            streamed=True,
+            speech_id="typed-01",
+        )
+    )
+    assert typed_telemetry is not None
+    assert "stt" not in typed_telemetry.provider_stack
+    expected_typed_cost = estimate_turn_cost_usd(
+        audio_seconds=6.0,
+        input_tokens=1100,
+        output_tokens=80,
+        tts_chars=200,
+        provider_stack={
+            "llm": "gemini-flash",
+            "tts": "elevenlabs-v4-turbo",
+            "runtime": "livekit-cloud",
+        },
+        pricing=DEFAULT_PRICING,
+    )
+    assert typed_telemetry.estimated_cost_usd == expected_typed_cost
+
+    # Subsequent voice turn with STTMetrics must still include STT cost & provider key.
+    assert (
+        tracker.handle_metric(
+            metrics.STTMetrics(
+                label="deepgram",
+                request_id="stt-voice-2",
+                timestamp=2.0,
+                duration=0.14,
+                audio_duration=3.0,
+                streamed=True,
+            )
+        )
+        is None
+    )
+    assert (
+        tracker.handle_metric(
+            metrics.EOUMetrics(
+                timestamp=2.2,
+                end_of_utterance_delay=0.15,
+                transcription_delay=0.12,
+                on_user_turn_completed_delay=0.02,
+                speech_id="voice-02",
+            )
+        )
+        is None
+    )
+    assert (
+        tracker.handle_metric(
+            metrics.LLMMetrics(
+                label="google",
+                request_id="llm-voice-2",
+                timestamp=2.4,
+                duration=0.5,
+                ttft=0.25,
+                cancelled=False,
+                completion_tokens=60,
+                prompt_tokens=900,
+                prompt_cached_tokens=0,
+                total_tokens=960,
+                tokens_per_second=120.0,
+                speech_id="voice-02",
+            )
+        )
+        is None
+    )
+    voice_telemetry = tracker.handle_metric(
+        metrics.TTSMetrics(
+            label="elevenlabs",
+            request_id="tts-voice-2",
+            timestamp=2.7,
+            ttfb=0.18,
+            duration=1.0,
+            audio_duration=2.5,
+            cancelled=False,
+            characters_count=150,
+            streamed=True,
+            speech_id="voice-02",
+        )
+    )
+    assert voice_telemetry is not None
+    assert voice_telemetry.provider_stack["stt"] == "deepgram-nova-3-multi"
+    expected_voice_cost = estimate_turn_cost_usd(
+        audio_seconds=3.0,
+        input_tokens=900,
+        output_tokens=60,
+        tts_chars=150,
+        provider_stack=tracker.provider_stack,
+        pricing=DEFAULT_PRICING,
+    )
+    assert voice_telemetry.estimated_cost_usd == expected_voice_cost
