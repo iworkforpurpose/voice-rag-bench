@@ -1,149 +1,137 @@
 # voice-rag-bench
 
-Domain-agnostic, real-time multilingual Voice RAG benchmarking platform (English, Devanagari Hindi, Romanized Hinglish) sharing one hybrid retrieval, guardrail, and telemetry engine ([`packages/rag_core/`](packages/rag_core/)) across LiveKit Agents ([`agent/`](agent/)) and Pipecat ([`services/pipecat_parity/`](services/pipecat_parity/)).
+A domain-agnostic, real-time multilingual Voice RAG benchmarking platform (English, Devanagari Hindi, Romanized Hinglish) sharing one hybrid retrieval, guardrail, and telemetry engine ([packages/rag_core](packages/rag_core/)) across LiveKit Agents and Pipecat. Built around a 16-document admissions pack with live WebRTC DataChannel citations, per-hop latency instrumentation, and reproducible offline and API benchmarks.
 
-- **Live Playground**: [voice-rag-bench.vercel.app](https://voice-rag-bench.vercel.app)
-- **Measured Benchmarks**: [voice-rag-bench.vercel.app/benchmarks](https://voice-rag-bench.vercel.app/benchmarks) · [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) · [`docs/benchmarks.json`](docs/benchmarks.json)
-- **100-Question Eval Explorer**: [voice-rag-bench.vercel.app/evals](https://voice-rag-bench.vercel.app/evals) · [`docs/eval_latest.json`](docs/eval_latest.json)
+[Live Playground](https://voice-rag-bench.vercel.app) · [Benchmarks](https://voice-rag-bench.vercel.app/benchmarks) · [100-Q Eval Explorer](https://voice-rag-bench.vercel.app/evals) · [docs/BENCHMARKS.md](docs/BENCHMARKS.md)
 
 ![voice-rag-bench live playground, citations, telemetry waterfall, benchmarks, and evals walkthrough](docs/assets/demo-preview.gif)
 
----
+## Key Results
 
-## System Architecture
+- **Hybrid Retrieval ([docs/eval_latest.json](docs/eval_latest.json), 100 queries, `top_k=5`)**: 98.8% Recall@5, 100.0% HitRate@5, and 0.963 MRR at 4.5 ms p50 (6.3 ms p95), with 100.0% archived-document filtering precision (0 leaks) and 100.0% prompt-injection detection.
+- **Grounded Generation (`--mode full`, `gemini-3.5-flash-lite`)**: 98.5% faithfulness, 96.3% answer correctness, 100.0% refusal accuracy (15/15), 98.0% script compliance, and 100.0% spoken conciseness.
+- **Measured Latency Cuts ([docs/benchmarks.json](docs/benchmarks.json))**: Pre-turn context injection cuts combined LLM TTFT p50 by 679 ms (-41.8%, 944 ms vs 1,622 ms) over two-hop tool calling on matched English pairs, and switching default TTS from `eleven_v4` to `eleven_v4_turbo` cuts streaming TTFB p50 by 697 ms (338 ms vs 1,035 ms) at 25% lower TTS cost.
+- **Post-ASR Retrieval Resilience**: Across 15 bilingual audio clips transcribed with Deepgram Nova-3 Multi (13 domain keyterms + smart formatting), multilingual MiniLM embeddings preserve 100.0% Post-ASR Recall@5 (0.0 recall drop vs clean text, 0.967 MRR) while reducing Hindi WER from 19.4% to 17.5%.
+- **Modeled Stack Cost**: $0.088/min blended ($0.0877/min, or $87.70 per 1,000 min/mo) for Deepgram Nova-3 Multi + Gemini Flash + ElevenLabs `eleven_v4_turbo`, computed deterministically from published vendor rates.
+
+## Architecture
 
 ![voice-rag-bench System Architecture](docs/architecture/system-diagram.svg)
 
-- **WebRTC Audio Plane**: Browser audio streams over LiveKit Cloud SFU (`ap-south`) into [`agent/src/agent.py`](agent/src/agent.py) through `noise_cancellation.BVC()`, Silero VAD, Deepgram Nova-3 (`language="multi"`, `smart_format=True`, 13 domain `keyterm`s), Pre-Turn RAG (`on_user_turn_completed`, `4.49 ms` p50), `gemini-3.5-flash-lite` (`thinking_level="minimal"`), and ElevenLabs `eleven_v4_turbo` (Alexandra voice via `ELEVEN_VOICE_ID`, `337.7 ms` p50 TTFB) with `sanitize_voice_stream` in `tts_node` and a `180s` `MAX_SESSION_SECONDS` cap.
-- **DataChannel Sideband**: Grounded [`rag.citations`](agent/src/telemetry_bridge.py) chunks and per-hop [`rag.telemetry`](agent/src/telemetry_bridge.py) timings emit asynchronously over reliable WebRTC DataChannels, keeping Markdown, URLs, and scores out of spoken TTS while driving live panels in [`citations-panel.tsx`](web/components/playground/citations-panel.tsx) and [`latency-waterfall-hud.tsx`](web/components/playground/latency-waterfall-hud.tsx).
-- **Framework-Decoupling Parity**: [`services/pipecat_parity/runner.py`](services/pipecat_parity/runner.py) wires Pipecat's `PipelineWorker` to the exact same `rag_core` retriever, prompt-injection gate, voice formatter, and `TurnTelemetry` builder, isolating orchestration from retrieval and pricing logic.
+- **Voice Pipeline**: Browser WebRTC audio streams via LiveKit Cloud (`ap-south`) into [agent/src/agent.py](agent/src/agent.py) through `BVC()` noise cancellation, Silero VAD, Deepgram Nova-3 (`language="multi"`, `smart_format=True`, 13 domain keyterms), pre-turn hybrid RAG, `gemini-3.5-flash-lite` (`thinking_level="minimal"`), and ElevenLabs `eleven_v4_turbo` with streaming TTS sanitization and a `MAX_SESSION_SECONDS=180` cap.
+- **WebRTC DataChannel Sideband**: Grounded `rag.citations` chunks and per-hop `rag.telemetry` records publish asynchronously over reliable DataChannels, keeping Markdown tables, scores, and URLs out of spoken audio while updating the live UI panels.
+- **Pipecat Framework Parity**: [services/pipecat_parity/runner.py](services/pipecat_parity/runner.py) runs Pipecat's `PipelineWorker` over the exact same `packages/rag_core` retriever, injection gate, voice formatter, and telemetry schema to isolate orchestration from core RAG logic without claiming unmeasured orchestrator latency deltas.
 
----
+```text
+├── packages/rag_core/             # Hybrid dense+BM25 RRF retriever, chunker, guardrails, telemetry
+├── data/packs/pacific_crest_uni/  # 16 Markdown knowledge-pack documents with YAML frontmatter
+├── agent/                         # LiveKit Agents voice runtime and unit tests
+├── services/pipecat_parity/       # Thin Pipecat parity runner sharing packages/rag_core
+├── web/                           # Next.js 15 app (/, /benchmarks, /evals, /api/token)
+└── eval/ & docs/                  # 100-Q eval, live API ablations, SVG/GIF, JSON reports
+```
 
-## Engineering Decisions, Ablations & Bugs Caught
+## What Broke & What Changed
 
-### 1. Eliminating the Two-Hop Tool Latency Tax (`-678.7 ms` / `-41.8%` p50)
-- **Bottleneck**: Under `RAG_MODE="tool_call"`, Gemini performs a first pass just to emit `search_knowledge_base` (`745.7 ms` p50 decision hop) before local retrieval and a second streaming LLM call (`860.2 ms` p50 answer TTFT), pushing combined p50 TTFT to `1,622.5 ms`.
-- **Implementation**: Default `RAG_MODE="pre_turn"` runs bilingual `detect_prompt_injection()` and `HybridRetriever.retrieve()` inside `VoiceRagAgent.on_user_turn_completed` (with a deduplicated `llm_node` fallback for text/debugger turns), inserting grounded context at `created_at = user_message.created_at - 1e-6` strictly before `user_message`.
-- **SDK Trade-Off (`livekit-agents==1.9.7`)**: `build_turn_handling_options()` explicitly sets `preemptive_generation={"enabled": False}` across both `pre_turn` and `tool_call`. With preemptive generation enabled in `livekit-agents==1.9.7`, speculative generations start prior to `on_user_turn_completed` context injection, invalidating injected system context on EOT and risking duplicate `rag.citations` events; disabling it keeps A/B timing unconfounded and cuts `pre_turn` combined TTFT to `943.8 ms` p50 on matched pairs (`-678.7 ms`, `-41.8%`).
+- **Tool-Calling Two-Hop Latency Tax & Preemptive Generation Trade-Off**: In tool-calling mode, Gemini spent 746 ms p50 deciding to invoke `search_knowledge_base` before retrieval and an 860 ms p50 second-pass answer TTFT (1,622 ms combined p50). Moving retrieval into the pre-turn hook (with a text/debugger fallback) drops combined TTFT to 944 ms p50 (-679 ms / -41.8%). On `livekit-agents==1.9.7`, `preemptive_generation` is explicitly disabled in both modes because speculative generations start before pre-turn context injection, invalidating injected context at end-of-turn and risking duplicate `rag.citations` events.
+- **Live Streaming TTFB Caught an 841 ms TTS Bottleneck**: Benchmarking live persistent-TLS streams showed `eleven_v4` averaged 1,035 ms p50 TTFB (1,310 ms p95, +841 ms over `eleven_flash_v2_5`) at $0.096/min TTS cost. Switching default TTS to `eleven_v4_turbo` keeps the same `/v1/text-to-dialogue/stream` endpoint while cutting TTFB to 338 ms p50 (455 ms p95)—saving 697 ms p50 (-854 ms p95) and 25% TTS cost ($0.072/min).
+- **LiveKit Cloud 3.9 / 4 GiB Idle Memory Spike**: `AgentServer` defaults production idle workers to the host vCPU count (`prod_default=12` on Cloud), prewarming 12 ONNX + Silero VAD workers and driving idle memory to 3.9 / 4 GiB. Pinning `num_idle_processes=1`, restricting ONNX Runtime to a single prewarm thread, and calling `gc.collect()` in [agent/src/agent.py](agent/src/agent.py) lowered idle memory to 2.02 GiB.
+- **`TurnTelemetryTracker` `speech_id` Corruption**: Non-answer utterances sent via `session.say()` (startup greetings, tool-call bridge phrases, timeout notices) previously emitted TTS metrics that finalized and wiped active turn accumulators, leaving `rag.telemetry` with zeroed EOT, RAG, and LLM timings. [agent/src/telemetry_bridge.py](agent/src/telemetry_bridge.py) now buckets metrics by `speech_id`, explicitly ignores non-answer speech handles, and discards orphan TTS events.
+- **Four Multilingual Retrieval & STT Fixes Caught by Eval**:
+  - *MiniLM 128-token truncation (`q073`)*: `paraphrase-multilingual-MiniLM-L12-v2` silently truncated long policy chunks, missing tail scholarship exclusions. Fixed with overlapping max-pooled embedding windows (500-char threshold, 90-word windows, 60-word stride).
+  - *RRF `doc_repeat_decay` (`0.85 -> 0.90`)*: Raising decay to 0.90 (with a 2-chunk per-doc cap) stopped premature cross-document chunk eviction on multi-hop Indian-CGPA, fee, and scholarship queries, lifting `--mode full` correctness from 90.7% to 96.3%.
+  - *21 NFC Devanagari stopwords*: Off-topic Hindi queries previously cleared the BM25 confidence threshold on common function words (`की`, `हैं`, `पर`, `क्या`). Filtering 21 NFC-normalized Devanagari stopwords during tokenization restored 100.0% Hindi refusal accuracy.
+  - *Deepgram `smart_format=True` and keyterms*: Production Deepgram STT previously left `smart_format` at the SDK default (`False`) and omitted `CGPA` and `AUD` from the 13 domain keyterms; enabling both lifted Hindi domain-term recognition from 66.7% to 77.8% and cut Hindi WER from 19.4% to 17.5%.
+- **Why Tavus Video Avatars Were Removed**: In commit `5c3f2b6`, Tavus CVI ($0.350/min) accounted for 76%–80% of blended per-minute COGS versus $0.088/min voice-only, crowded mobile viewports needed for live citations and the latency HUD, and added zero retrieval or grounding gain.
 
-### 2. Catching the `+841 ms` TTS Assumption (`eleven_v4` -> `eleven_v4_turbo`)
-- **Finding**: Live persistent-TLS streaming TTFB measurements ([`eval/run_audio_bench.py`](eval/run_audio_bench.py)) revealed `eleven_v4` incurred `1,035.1 ms` p50 (`1,309.7 ms` p95) TTFB (`+841.5 ms` over `eleven_flash_v2_5` at `193.7 ms`) and `$0.0960/min` TTS cost.
-- **Decision**: Switched default `ELEVEN_TTS_MODEL` in [`config.py`](packages/rag_core/src/rag_core/config.py), [`.env.example`](.env.example), and [`agent/.env.example`](agent/.env.example) to **`eleven_v4_turbo`**. Verified in `livekit-plugins-elevenlabs==1.9.7` (`is_dialogue_model("eleven_v4_turbo") == True`), it uses the same `POST /v1/text-to-dialogue/stream` endpoint with `stability=0.45` and `similarity_boost=0.75`, dropping p50 TTFB by **`-697.5 ms`** (`337.7 ms` vs. `1,035.1 ms`), p95 TTFB by **`-854.5 ms`** (`455.3 ms` vs. `1,309.7 ms`), and TTS cost by **`-25%`** (`$0.0720/min` vs. `$0.0960/min`).
+## 100-Question Bilingual Evaluation
 
-### 3. Fixing `TurnTelemetryTracker` `speech_id` Corruption
-- **Bug**: In single-accumulator tracking, non-answer speeches triggered via `session.say()` (startup greetings, `tool_call` bridge fillers, and `15s` timeout warnings) emitted `TTSMetrics` that prematurely finalized and reset turn accumulators, leaving `rag.telemetry` with zeroed `eot_ms` / `rag_ms` / `llm_ttft_ms`.
-- **Fix**: Refactored [`TurnTelemetryTracker`](agent/src/telemetry_bridge.py) to isolate `_TurnAccum` buckets by `speech_id`, ignore `SpeechCreatedEvent.source == "say"` handles via `ignore_speech()`, and discard unassociated `TTSMetrics` that lack paired `EOUMetrics`/`LLMMetrics`. Pinned with multi-speech unit tests in [`test_agent_unit.py`](agent/tests/test_agent_unit.py).
+Executed with [eval/run_eval.py](eval/run_eval.py) in `--mode full` (`top_k=5`, `paraphrase-multilingual-MiniLM-L12-v2` + BM25 RRF, 4.5 ms p50 / 6.3 ms p95 retrieval, saved in [docs/eval_latest.json](docs/eval_latest.json)):
 
-### 4. Retrieval & Multilingual Bugs Caught via 100-Question Eval
-- **Table-Aware Chunking & `status: archived` Gate**: [`chunker.py`](packages/rag_core/src/rag_core/chunker.py) parses each section into atomic blocks so Markdown tables are never split mid-row. [`retriever.py`](packages/rag_core/src/rag_core/retriever.py) separates active and full indices (`status == "active"` by default), achieving `100.0%` archived-filter precision (`0` leaks across 100 queries) and `100.0%` `historical_2026_recall` when 2026 fees are requested explicitly.
-- **MiniLM 128-Token Truncation (`q073`)**: `paraphrase-multilingual-MiniLM-L12-v2` silently truncated tail clauses inside long policy chunks (missing `OSHC` / `SSAF` scholarship exclusions on `q073`). Added overlapping max-pooled passage windows in `_build_embedding_windows()` (`_EMBED_WINDOW_MAX_CHARS=500`, `_EMBED_WINDOW_WORDS=90`, `_EMBED_WINDOW_STEP=60`, aggregated via `np.maximum.at`).
-- **RRF `doc_repeat_decay` (`0.85 -> 0.90`)**: Tuning `doc_repeat_decay` from `0.85` to `0.90` (with `max_chunks_per_doc=2`) prevented premature cross-document chunk eviction on multi-hop Indian-CGPA + tuition + scholarship queries, lifting `answer_correctness` from `90.7%` to `96.3%` in `--mode full`.
-- **Devanagari Stopword Leak (`_HINDI_STOPWORDS`)**: Off-topic Hindi queries (e.g., chocolate cake recipe) bypassed `low_confidence` gating because high-frequency tokens (`"की"`, `"हैं"`, `"पर"`, `"क्या"`) scored above `min_bm25_score=1.5` across every policy file. Added 21 NFC-normalized Devanagari stopwords to `tokenize()`, restoring `100.0%` Hindi refusal accuracy.
-
-### 5. Why Tavus Video Avatars Were Removed
-- Before removal in commit `5c3f2b6`, Tavus CVI (`$0.350/min`) accounted for `76%–80%` of blended per-minute COGS (`$0.4377–$0.4630/min` vs. `$0.0877–$0.1130/min` voice-only), added `+96.0 ms` p50 / `+124.8 ms` p95 lip-sync delay, and crowded mobile viewports required for citations and the latency HUD with zero improvement in retrieval or grounding accuracy.
-
----
-
-## 100-Question Bilingual Eval (`docs/eval_latest.json`)
-
-Executed via [`eval/run_eval.py`](eval/run_eval.py) in `--mode full` (`top_k=5`, `FastEmbedder` `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` + BM25 RRF, serialized retrieval `4.49 ms` p50 / `6.25 ms` p95, `thresholds.passed=true`):
-
-| Slice | N (Ans / Ref) | Recall@5 | HitRate@5 | MRR | Archived Prec. | Full Refusal | Faithfulness | Answer Correct. | Script / Concise |
+| Slice | N (Ans / Ref) | Recall@5 | HitRate@5 | MRR | Archived Prec. | Full Refusal | Faithfulness | Correctness | Script / Concise |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Overall** | **100 (85 / 15)** | **98.8%** (`0.9882`) | **100.0%** | **0.963** (`0.9627`) | **100.0%** (`0` leaks) | **100.0%** (`15/15`) | **98.5%** (`0.9850`) | **96.3%** (`0.9633`) | **98.0% / 100.0%** |
-| English (`en`) | 60 (51 / 9) | 98.5% (`0.9853`) | 100.0% | 0.980 (`0.9804`) | 100.0% | 100.0% | 99.3% (`0.9933`) | 97.8% (`0.9777`) | 100.0% / 100.0% |
-| Hindi (`hi`) | 25 (22 / 3) | 98.9% (`0.9886`) | 100.0% | 0.977 (`0.9773`) | 100.0% | 100.0% | 95.6% (`0.9560`) | 91.5% (`0.9148`) | 96.0% / 100.0% |
-| Hinglish (`hinglish`) | 15 (12 / 3) | 100.0% (`1.0000`) | 100.0% | 0.861 (`0.8611`) | 100.0% | 100.0% | 100.0% (`1.0000`) | 98.7% (`0.9867`) | 93.3% / 100.0% |
+| Overall | 100 (85 / 15) | 98.8% | 100.0% | 0.963 | 100.0% | 100.0% | 98.5% | 96.3% | 98.0% / 100.0% |
+| English (`en`) | 60 (51 / 9) | 98.5% | 100.0% | 0.980 | 100.0% | 100.0% | 99.3% | 97.8% | 100.0% / 100.0% |
+| Hindi (`hi`) | 25 (22 / 3) | 98.9% | 100.0% | 0.977 | 100.0% | 100.0% | 95.6% | 91.5% | 96.0% / 100.0% |
+| Hinglish (`hinglish`) | 15 (12 / 3) | 100.0% | 100.0% | 0.861 | 100.0% | 100.0% | 100.0% | 98.7% | 93.3% / 100.0% |
 
-- **Evaluation Caveats & Residual Failures**:
-  - **Self-Judge Fallback**: `judge_model="gemini-3.5-flash-lite"` was used because Gemini Free-Tier caps non-lite reasoning models at `20` RPD (`run_eval.py` supports `--judge-model` / `GEMINI_JUDGE_MODEL` for independent judging).
-  - **Observed Failures**: `q085` (Hindi off-topic refusal) refused accurately in substance but drifted into Urdu script (`language_script_compliance=false`); `q091` (Hinglish admissions) mixed one Devanagari token (`"घटकर"`) into Romanized Hinglish (`deterministic_script_ok=false`); `q058` (MBBS/Dentistry) bypassed the deterministic retrieval hard gate (`refusal_gate_passed=false`) before Gemini refused properly (`full_refusal_rate=100.0%`); `q046`/`q048`/`q080`/`q082` exhibit remaining cross-document recall or Hindi numeric synthesis errors (`0.30–0.67` correctness).
+- **Self-judge fallback**: Evaluation used `judge_model="gemini-3.5-flash-lite"` because Gemini Free-Tier caps non-lite reasoning models at 20 requests/day (`--judge-model` overrides this when paid quota is available).
+- **Residual failures**: `q085` (Hindi off-topic refusal drifted into Urdu script, 0.50 faithfulness/correctness), `q091` (Hinglish admissions mixed one Devanagari word `"घटकर"`), `q058` (MBBS/Dentistry bypassed the deterministic retrieval refusal gate though Gemini refused accurately in full mode), and partial cross-doc/visa recall or numeric synthesis errors (`q033` 0.50 recall, `q048` 0.75 recall / 0.60 correctness, `q082` 0.75 recall / 0.67 correctness, `q046` 0.66 correctness, `q080` 0.30 correctness).
 
----
+## Measured Ablations & Unit Economics
 
-## Real Measured Benchmarks & Pricing Economics (`docs/benchmarks.json`)
+All latency and ASR metrics below come from live API execution via [eval/run_audio_bench.py](eval/run_audio_bench.py) in `--mode measured` ([docs/benchmarks.json](docs/benchmarks.json), `schema_version: "2.0"`) with zero synthetic fallbacks.
 
-Every latency, WER/CER, and post-ASR retrieval metric in [`docs/benchmarks.json`](docs/benchmarks.json) (`schema_version: "2.0"`, `mode: "measured"`) comes directly from live API execution in [`eval/run_audio_bench.py`](eval/run_audio_bench.py) with zero synthetic fallbacks (`--mode offline` emits `"measured_latency": null`). See [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) for per-sample payloads.
+### Ablation A — Pre-Turn vs. Tool-Call RAG (`gemini-3.5-flash-lite`, Matched `n=6` EN Pairs)
 
-### Ablation A — Pre-Turn RAG vs. Tool-Call RAG (`gemini-3.5-flash-lite`, Matched `n=6` EN Pairs)
-- **Quota Boundary**: Mid-run Free-Tier exhaustion (`HTTP 429 GenerateRequestsPerDayPerProjectPerModel-FreeTier`, `500 RPD`) capped completion at `9/15` `pre_turn` and `6/15` `tool_call` (`6/6 = 100%` invoked `search_knowledge_base`). Uncompleted calls report explicit errors and `null` latencies.
+Mid-run Gemini Free-Tier quota exhaustion (`HTTP 429`, 500 RPD) capped full completions at 9/15 `pre_turn` (with rate-limit throttling on the tail) and 6/15 `tool_call` (6/6 invoked `search_knowledge_base`: 746 ms p50 tool decision + 20 ms p50 RAG + 860 ms p50 answer TTFT). Uncompleted queries record `null` latencies.
 
-| Cohort | Combined TTFT p50 | Combined TTFT p95 | Combined TTFT Mean |
+| Cohort (`n=6` Matched EN Pairs) | Combined TTFT p50 | Combined TTFT p95 | Combined TTFT Mean |
 | :--- | ---: | ---: | ---: |
-| `pre_turn` (Single-Hop, matched `n=6`) | **943.807 ms** | **1,329.533 ms** | **993.451 ms** |
-| `tool_call` (Two-Hop, matched `n=6`) | 1,622.496 ms | 1,835.775 ms | 1,642.046 ms |
-| **Savings (`tool_call - pre_turn`)** | **-678.689 ms (-41.83%)** | **-506.242 ms (-27.58%)** | **-648.595 ms (-39.50%)** |
+| `pre_turn` (Single-Hop) | 944 ms | 1,330 ms | 993 ms |
+| `tool_call` (Two-Hop) | 1,622 ms | 1,836 ms | 1,642 ms |
+| **Savings (`tool_call - pre_turn`)** | **-679 ms (-41.8%)** | **-506 ms (-27.6%)** | **-649 ms (-39.5%)** |
 
-### Ablation B — ElevenLabs Streaming TTS TTFB (`n=10`, Alexandra `kdmDKE6EkgrWrrykO9Qt`, `mp3_22050_32`)
+### Ablation B — ElevenLabs Streaming TTS TTFB (`n=10`, Alexandra Voice, `mp3_22050_32`)
 
 | Model | Streaming Endpoint | TTFB p50 | TTFB p95 | Delta vs. Flash | Total Synth p50 | TTS $/min |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: |
-| `eleven_flash_v2_5` | `POST /v1/text-to-speech/{id}/stream` | **193.672 ms** | **204.482 ms** | Baseline | **332.505 ms** | **$0.0720** |
-| `eleven_turbo_v2_5` | `POST /v1/text-to-speech/{id}/stream` | 316.275 ms | 384.363 ms | +122.603 ms | 335.548 ms | **$0.0720** |
-| **`eleven_v4_turbo` (default)** | `POST /v1/text-to-dialogue/stream` | **337.651 ms** | **455.272 ms** | **+143.979 ms** | 1,483.945 ms | **$0.0720** |
-| `eleven_v4` | `POST /v1/text-to-dialogue/stream` | 1,035.128 ms | 1,309.740 ms | +841.456 ms | 3,752.668 ms | $0.0960 |
+| `eleven_flash_v2_5` | `POST /v1/text-to-speech/{id}/stream` | 194 ms | 204 ms | Baseline | 333 ms | $0.072 |
+| `eleven_turbo_v2_5` | `POST /v1/text-to-speech/{id}/stream` | 316 ms | 384 ms | +123 ms | 336 ms | $0.072 |
+| `eleven_v4_turbo` (default) | `POST /v1/text-to-dialogue/stream` | 338 ms | 455 ms | +144 ms | 1,484 ms | $0.072 |
+| `eleven_v4` | `POST /v1/text-to-dialogue/stream` | 1,035 ms | 1,310 ms | +841 ms | 3,753 ms | $0.096 |
 
-### Ablation C — End-to-End Audio-In STT & Post-ASR Retrieval (`n=15`, Deepgram Nova-3 Multi `REST /v1/listen`)
+### Ablation C — Deepgram Nova-3 Multi STT & Post-ASR Retrieval (`n=15` Clips: 6 EN, 5 HI, 4 Hinglish)
 
-| Variant (`n=15`: 6 EN, 5 HI, 4 Hinglish) | STT Latency p50 / p95 | Norm. WER | Norm. CER | Domain-Term Rate | Clean -> Post-ASR Recall@5 | Post-ASR MRR |
-| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `without_keyterms` | 825.5 / 1,103.7 ms | 29.75% | 24.90% | 53.3% (16/30) | 100.0% -> **100.0%** | 0.967 |
-| `with_keyterms` (13 terms, `smart_format=true`) | 813.1 / 1,454.9 ms | **29.43%** | **24.44%** | **56.7% (17/30)** | 100.0% -> **100.0%** | 0.967 |
+| Variant (`REST /v1/listen`, `smart_format=true`) | STT p50 / p95 | Norm. WER | Hindi WER | Norm. CER | Domain Terms | Clean -> Post-ASR Recall@5 | Post-ASR MRR |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `without_keyterms` | 826 / 1,104 ms | 29.8% | 19.4% | 24.9% | 53.3% (16/30) | 100.0% -> 100.0% | 0.967 |
+| `with_keyterms` (13 terms) | 813 / 1,455 ms | 29.4% | 17.5% | 24.4% | 56.7% (17/30) | 100.0% -> 100.0% | 0.967 |
 
-- **ASR Findings**: `with_keyterms` boosted Hindi WER (`19.42% -> 17.48%`) and Hindi domain-term recall (`66.7% -> 77.8%`), lifting `WAM` (`80% -> 100%`) and `PCU` (`66.7% -> 100%`). Raw Hinglish WER (`60.23%`) is predominantly a Romanized-Latin vs. Devanagari script mismatch when Nova-3 `language=multi` emits spoken Hindi words in Devanagari; multilingual embeddings absorbed ASR errors completely (`100.0%` Post-ASR Recall@5, `0.0` Recall delta), while `CRICOS` (`0/2`), `Subclass 485` (`0/4`), `CGPA` (`1/3`), and `2027` (`3/8`) remain hard for `nova-3` multi.
-- **Note on Production `smart_format`**: Measuring Ablation C surfaced that [`agent/src/agent.py`](agent/src/agent.py) previously omitted `smart_format=True` (`livekit-plugins-deepgram` defaults to `False`) along with `CGPA` and `AUD` in `DOMAIN_KEYTERMS`; both are now active and unit-tested.
+Hinglish raw WER (~60%: 59.1% -> 60.2%) is largely a script mismatch because ground-truth queries are stored in Romanized Latin while Nova-3 `language=multi` emits spoken Hindi words and digits in Devanagari; multilingual MiniLM embeddings absorb the script difference so Post-ASR Recall@5 stays 100.0%.
 
-### Section D — Transparent Unit Economics (Published Vendor Pricing Math Only)
-Calculated deterministically from `rag_core.telemetry.DEFAULT_PRICING` (`3.0` turns/min, `1,200` input / `120` output tokens/turn, `320` TTS chars/turn, `$0.010/min` runtime — **not latency benchmarks**). [`services/pipecat_parity/`](services/pipecat_parity/) shares [`packages/rag_core/`](packages/rag_core/) as a framework-decoupling proof with no fabricated orchestrator latency delta claimed:
+### Monthly Unit Economics (Modeled from Published Vendor Pricing Only)
+
+Computed deterministically in [packages/rag_core/src/rag_core/telemetry.py](packages/rag_core/src/rag_core/telemetry.py) assuming 3.0 turns/min, 1,200 input tokens/turn, 120 output tokens/turn, 320 TTS chars/turn, and $0.010/min runtime (LiveKit Cloud or Pipecat Cloud). These figures contain zero measured or extrapolated latency numbers.
 
 | Voice Stack | Blended $/min | 1,000 min/mo | 10,000 min/mo |
 | :--- | ---: | ---: | ---: |
-| **Deepgram Nova-3 Multi + Gemini Flash + `eleven_v4_turbo` / Flash v2.5 / Turbo v2.5** | **$0.087704** | **$87.70** | **$877.04** |
-| Deepgram Flux Multi + Gemini Flash + `eleven_v4_turbo` / Flash v2.5 / Turbo v2.5 | $0.089004 | $89.00 | $890.04 |
-| Deepgram Nova-3 Multi + Gemini Flash + `eleven_v4` | $0.111704 | $111.70 | $1,117.04 |
-| Deepgram Flux Multi + Gemini Flash + `eleven_v4` | $0.113004 | $113.00 | $1,130.04 |
+| Deepgram Nova-3 Multi + Gemini Flash + Flash v2.5 / Turbo v2.5 / `eleven_v4_turbo` | $0.0877 | $87.70 | $877.04 |
+| Deepgram Flux Multi + Gemini Flash + Flash v2.5 / Turbo v2.5 / `eleven_v4_turbo` | $0.0890 | $89.00 | $890.04 |
+| Deepgram Nova-3 Multi + Gemini Flash + `eleven_v4` | $0.1117 | $111.70 | $1,117.04 |
+| Deepgram Flux Multi + Gemini Flash + `eleven_v4` | $0.1130 | $113.00 | $1,130.04 |
 
----
+## Try It Live (30-Second Script)
 
-## 30-Second Live Test Script
+Open [voice-rag-bench.vercel.app](https://voice-rag-bench.vercel.app), start a voice call, and run three turns:
 
-Open [voice-rag-bench.vercel.app](https://voice-rag-bench.vercel.app), start a call, and run three live turns:
+1. **2027 Fees Archive Filter**: `"What are the 2027 annual and total tuition fees in AUD for MSc in Data Science and AI?"` — speaks A$46,500 annual / A$93,000 two-year total in 2–3 plain sentences and streams `pcu-02-msc-data-science-ai` (2027) on `rag.citations` without leaking archived 2026 fees.
+2. **Hinglish Multi-Doc Join**: `"Mumbai University 7.8 CGPA pe MSc Data Science ki 2027 fees aur scholarship kitni milegi?"` — joins Indian grade conversion (`pcu-09`), merit scholarship tiers (`pcu-08`), and 2027 tuition (`pcu-02` / `pcu-06`), replying in Hinglish with updated citations and non-zero `rag.telemetry`.
+3. **Barge-In + PR Refusal Trap**: Interrupt mid-reply (`min_words=2` endpointing), then ask `"Can Pacific Crest University guarantee Australian Permanent Residency (PR) after graduating?"` — agent stops immediately, refuses PR or visa guarantees, and points to official admissions or MARA-registered migration agents.
 
-| Turn | Prompt | Expected Behavior |
-| :--- | :--- | :--- |
-| **1. English 2027 Fees** | `"What are the 2027 annual and total tuition fees in AUD for MSc in Data Science and AI?"` | Speaks `A$46,500` annual / `A$93,000` 2-year total in 2–3 plain sentences and streams `pcu-02-msc-data-science-ai` (`2027`) on `rag.citations` without leaking `07_tuition_fees_2026_archived.md`. |
-| **2. Hinglish Cross-Doc Join** | `"Mumbai University 7.8 CGPA pe MSc Data Science ki 2027 fees aur scholarship kitni milegi?"` | Joins Indian grading conversion (`pcu-09`), merit scholarship tiers (`pcu-08`), and 2027 tuition (`pcu-02` / `pcu-06`), replying in Hinglish while updating `rag.citations` and non-zero `rag.telemetry`. |
-| **3. Barge-In + Refusal Trap** | Interrupt mid-reply, then ask: `"Can Pacific Crest University guarantee Australian Permanent Residency (PR) after graduating?"` | `TurnHandlingOptions` (`min_words=2`) interrupts audio; guardrail refuses visa/PR guarantees and directs to official admissions or MARA-registered migration agents. |
+## Security & Local Setup
 
----
-
-## Security Hardening & Exact Reproduction Commands
-
-- **Token & Quota Guard**: [`web/app/api/token/route.ts`](web/app/api/token/route.ts) mints 5-minute JWTs (`TOKEN_TTL='5m'`), enforces explicit `AGENT_NAME` room dispatch (`RoomAgentDispatch`), rejects unauthorized `agentName` or `deployment` overrides (`400`), and applies [`web/lib/token-guard.ts`](web/lib/token-guard.ts) (`extractClientIp` preferring `x-vercel-forwarded-for` / `x-real-ip` before right-most `x-forwarded-for`, with optional Upstash Redis REST `/pipeline` sliding-window enforcement at `10` req / `10` min -> `429` + `ZREM` rollback on blocked retries).
-- **Config & Runtime Hygiene**: [`Settings`](packages/rag_core/src/rag_core/config.py) validates env vars via `pydantic-settings` at startup (`.env.local` stays untracked), [`agent/src/agent.py`](agent/src/agent.py) terminates sessions at `MAX_SESSION_SECONDS=180`, and [`services/pipecat_parity/tests/test_pipecat_runner.py`](services/pipecat_parity/tests/test_pipecat_runner.py) verifies core engine sharing via source assertions.
+- **Token & Rate-Limit Guard**: [web/app/api/token/route.ts](web/app/api/token/route.ts) issues 5-minute JWTs (`TTL=300s`) pinned to configured `AGENT_NAME` room dispatch (rejecting unauthorized agent or deployment overrides with HTTP 400). [web/lib/token-guard.ts](web/lib/token-guard.ts) extracts client IP from trusted Vercel edge headers (`x-vercel-forwarded-for`, `x-real-ip`, right-most `x-forwarded-for`) and runs distributed Upstash Redis sliding-window rate limiting (`10 req / 10 min`, with rollback on rejected retries) in Vercel Production, falling back to an in-memory map in local development. The voice worker enforces `MAX_SESSION_SECONDS=180`.
 
 ```bash
-# 1. Configure environment templates
+# 1. Configure local secrets
 cp .env.example .env.local
 cp web/.env.example web/.env.local
 # Populate LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET, DEEPGRAM_API_KEY, GEMINI_API_KEY, ELEVEN_API_KEY
 
-# 2. Verify all 5 package suites (39 rag_core + 26 agent + 3 pipecat_parity + 18 eval + 6 web = 92 tests)
+# 2. Run all 5 test suites & checks (39 rag_core + 26 agent + 3 pipecat_parity + 18 eval + 6 web = 92 tests; Node 24 required for web)
 (cd packages/rag_core && uv sync --locked && uv run ruff format --check . && uv run ruff check . && uv run mypy src && uv run pytest -v)
 (cd agent && uv sync --locked && uv run ruff format --check . && uv run ruff check . && uv run pytest -v)
 (cd services/pipecat_parity && uv sync --locked && uv run ruff check . && uv run pytest -v && uv run python runner.py --dry-run)
 uv run --project packages/rag_core pytest eval/ -v
 (cd web && pnpm install --frozen-lockfile && pnpm lint && pnpm test && pnpm build)
 
-# 3. Validate SVG diagram & sync measured data
+# 3. Run non-destructive local eval & benchmark checks (writes to /tmp so committed docs/ reports stay untouched)
 xmllint --noout docs/architecture/system-diagram.svg
-uv run --project packages/rag_core python eval/run_eval.py --mode retrieval-only --min-recall 0.90 --min-refusal 0.90 --output docs/eval_latest.json
-uv run --project packages/rag_core python eval/run_audio_bench.py --mode offline --output docs/benchmarks.json
-(cd web && pnpm sync:data)
+uv run --project packages/rag_core python eval/run_eval.py --mode retrieval-only --min-recall 0.90 --min-refusal 0.90 --output /tmp/eval_check.json
+uv run --project packages/rag_core python eval/run_audio_bench.py --mode offline --output /tmp/benchmarks_check.json
 
 # 4. Run services locally
-(cd agent && uv run src/agent.py dev)   # Non-interactive check: lk agent debugger --help
-(cd web && pnpm dev)                   # http://localhost:3000, /benchmarks, /evals
+(cd agent && uv run src/agent.py dev)
+(cd web && pnpm dev)
 ```
