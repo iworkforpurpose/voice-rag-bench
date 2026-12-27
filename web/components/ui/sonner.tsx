@@ -1,40 +1,32 @@
 'use client';
 
 import { useTheme } from 'next-themes';
-import {
-  CircleCheckIcon,
-  InfoIcon,
-  Loader2Icon,
-  OctagonXIcon,
-  TriangleAlertIcon,
-} from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Info, Loader2, XCircle } from 'lucide-react';
 import { Toaster as Sonner, type ToasterProps } from 'sonner';
 
-const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = 'system' } = useTheme();
+export function Toaster({ ...props }: ToasterProps) {
+  const { resolvedTheme = 'light' } = useTheme();
 
   return (
     <Sonner
-      theme={theme as ToasterProps['theme']}
+      theme={resolvedTheme === 'dark' ? 'dark' : 'light'}
       className="toaster group"
       icons={{
-        success: <CircleCheckIcon className="size-4" />,
-        info: <InfoIcon className="size-4" />,
-        warning: <TriangleAlertIcon className="size-4" />,
-        error: <OctagonXIcon className="size-4" />,
-        loading: <Loader2Icon className="size-4 animate-spin" />,
+        success: <CheckCircle2 className="size-4" aria-hidden="true" />,
+        info: <Info className="size-4" aria-hidden="true" />,
+        warning: <AlertTriangle className="size-4" aria-hidden="true" />,
+        error: <XCircle className="size-4" aria-hidden="true" />,
+        loading: <Loader2 className="size-4 animate-spin" aria-hidden="true" />,
       }}
       style={
         {
-          '--normal-bg': 'var(--popover)',
-          '--normal-text': 'var(--popover-foreground)',
-          '--normal-border': 'var(--border)',
+          '--normal-bg': 'var(--surface)',
+          '--normal-text': 'var(--ink)',
+          '--normal-border': 'var(--control-border)',
           '--border-radius': 'var(--radius)',
         } as React.CSSProperties
       }
       {...props}
     />
   );
-};
-
-export { Toaster };
+}

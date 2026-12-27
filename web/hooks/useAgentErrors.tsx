@@ -1,7 +1,7 @@
 import { ReactNode, useEffect } from 'react';
+import { AlertTriangle } from 'lucide-react';
 import { toast as sonnerToast } from 'sonner';
 import { useAgent, useSessionContext } from '@livekit/components-react';
-import { WarningIcon } from '@phosphor-icons/react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 interface ToastProps {
@@ -14,8 +14,12 @@ function toastAlert(toast: ToastProps) {
 
   return sonnerToast.custom(
     (id) => (
-      <Alert onClick={() => sonnerToast.dismiss(id)} className="bg-accent w-full md:w-[364px]">
-        <WarningIcon weight="bold" />
+      <Alert
+        variant="destructive"
+        onClick={() => sonnerToast.dismiss(id)}
+        className="w-full cursor-pointer md:w-[364px]"
+      >
+        <AlertTriangle aria-hidden="true" />
         <AlertTitle>{title}</AlertTitle>
         {description && <AlertDescription>{description}</AlertDescription>}
       </Alert>
@@ -49,11 +53,10 @@ export function useAgentErrors() {
                 target="_blank"
                 rel="noopener noreferrer"
                 href="https://docs.livekit.io/agents/start/voice-ai/"
-                className="whitespace-nowrap underline"
+                className="underline"
               >
-                See quickstart guide
+                See LiveKit voice agent guide
               </a>
-              .
             </p>
           </>
         ),

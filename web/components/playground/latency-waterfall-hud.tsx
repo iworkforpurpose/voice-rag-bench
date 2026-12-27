@@ -1,6 +1,6 @@
 'use client';
 
-import { Activity, DollarSign, Gauge, Radio, Volume2, Zap } from 'lucide-react';
+import { Zap } from 'lucide-react';
 import type { TurnTelemetryPayload } from '@/lib/playground-types';
 import { cn } from '@/lib/shadcn/utils';
 
@@ -17,19 +17,18 @@ interface HopSpec {
     'eot_ms' | 'asr_ms' | 'rag_ms' | 'llm_ttft_ms' | 'tts_ttfb_ms'
   >;
   label: string;
-  colorClass: string;
-  dotClass: string;
+  toneVar: string;
 }
 
 const HOPS: readonly HopSpec[] = [
-  { key: 'eot_ms', label: 'EOT', colorClass: 'bg-sky-400', dotClass: 'bg-sky-400' },
-  { key: 'asr_ms', label: 'ASR', colorClass: 'bg-cyan-400', dotClass: 'bg-cyan-400' },
-  { key: 'rag_ms', label: 'RAG', colorClass: 'bg-emerald-400', dotClass: 'bg-emerald-400' },
-  { key: 'llm_ttft_ms', label: 'LLM TTFT', colorClass: 'bg-violet-400', dotClass: 'bg-violet-400' },
-  { key: 'tts_ttfb_ms', label: 'TTS TTFB', colorClass: 'bg-amber-400', dotClass: 'bg-amber-400' },
+  { key: 'eot_ms', label: 'EOT', toneVar: 'var(--hop-1)' },
+  { key: 'asr_ms', label: 'ASR', toneVar: 'var(--hop-2)' },
+  { key: 'rag_ms', label: 'RAG', toneVar: 'var(--hop-3)' },
+  { key: 'llm_ttft_ms', label: 'LLM TTFT', toneVar: 'var(--hop-4)' },
+  { key: 'tts_ttfb_ms', label: 'TTS TTFB', toneVar: 'var(--hop-5)' },
 ];
 
-function formatUsd(value: number, decimals: number = 4): string {
+function formatUsd(value: number, decimals = 4): string {
   return `$${value.toFixed(decimals)}`;
 }
 
@@ -46,132 +45,158 @@ export function LatencyWaterfallHud({
     ? HOPS.reduce((acc, hop) => acc + Math.max(0, latestTurn[hop.key]), 0)
     : 0;
 
+  let slowestHopKey: HopSpec['key'] | null = null;
+  if (latestTurn) {
+    let maxMs = 0;
+    for (const hop of HOPS) {
+      const value = Math.max(0, latestTurn[hop.key]);
+      if (value > maxMs) {
+        maxMs = value;
+        slowestHopKey = hop.key;
+      }
+    }
+  }
+
   return (
     <section
       aria-labelledby="telemetry-hud-heading"
-      className="border-border bg-card rounded-xl border p-4"
+      className="rounded-sm border border-[var(--hairline)] bg-[var(--surface)]"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hairline)] px-4 py-3 sm:px-5">
         <div className="flex items-center gap-2">
-          <Gauge className="text-primary size-4" aria-hidden="true" />
           <h2
             id="telemetry-hud-heading"
-            className="font-mono text-xs font-semibold tracking-wider uppercase"
+            className="font-mono text-xs font-semibold tracking-wide text-[var(--ink)] uppercase"
           >
-            Latency Waterfall HUD
+            Latency Waterfall
           </h2>
-          <span className="border-border bg-muted text-muted-foreground rounded px-1.5 py-0.5 font-mono text-[10px]">
-            rag.telemetry
-          </span>
+          <span className="font-mono text-xs text-[var(--ink-muted)]">rag.telemetry</span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-muted-foreground inline-flex items-center gap-1.5 font-mono text-[10px]">
-            <Volume2 className="size-3" aria-hidden="true" />
-            <span>
-              Turns: {turnCount} · {Math.floor(elapsedSeconds)}s
-            </span>
+        <div className="flex flex-wrap items-center gap-3 font-mono text-xs tabular-nums">
+          <span className="text-[var(--ink-secondary)]">
+            Turns: {turnCount} · {Math.floor(elapsedSeconds)}s
           </span>
-
-          {/* Running Session Cost Badge */}
-          <div
-            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-emerald-300"
+          <span
+            className="font-semibold text-[var(--ink)]"
             title="Running estimated session cost based on rag_core.telemetry.DEFAULT_PRICING"
           >
-            <DollarSign className="size-3" aria-hidden="true" />
-            <span>{formatUsd(burnRatePerMin, 3)}/min</span>
-            <span className="opacity-60">·</span>
-            <span>{formatUsd(totalCostUsd, 4)} total</span>
-          </div>
+            {formatUsd(burnRatePerMin, 3)}/min · {formatUsd(totalCostUsd, 4)}
+          </span>
         </div>
       </div>
 
-      {/* Waterfall Stacked Bar */}
       {!latestTurn ? (
-        <div className="border-border/70 bg-muted/20 text-muted-foreground mt-3 rounded-lg border border-dashed p-4 text-center">
-          <div className="flex items-center justify-center gap-1.5 font-mono text-xs">
-            <Radio className="size-3.5 opacity-60" aria-hidden="true" />
-            <span>Awaiting first completed turn telemetry...</span>
+        <div>
+          <div className="px-4 py-4 sm:px-5">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="font-mono text-xs text-[var(--ink-muted)]">Idle baseline</span>
+              <span className="font-mono text-2xl font-semibold text-[var(--ink-muted)] tabular-nums">
+                0.0 ms
+              </span>
+            </div>
+            <p className="mt-2 text-xs leading-relaxed text-[var(--ink-secondary)]">
+              Per-hop turn latencies (EOT, ASR, RAG, LLM TTFT, TTS TTFB) and session cost stream
+              here after each spoken or text turn.
+            </p>
           </div>
-          <p className="mt-1 text-[11px]">
-            Per-hop latencies (EOT, ASR, RAG, LLM TTFT, TTS TTFB) appear here after each spoken
-            reply.
-          </p>
+          <div className="grid grid-cols-2 divide-y divide-[var(--hairline)] border-t border-[var(--hairline)] sm:grid-cols-5 sm:divide-x sm:divide-y-0">
+            {HOPS.map((hop) => (
+              <div key={hop.key} className="px-3 py-2.5">
+                <p className="font-mono text-xs text-[var(--ink-muted)]">{hop.label}</p>
+                <p className="mt-1 font-mono text-sm text-[var(--ink-secondary)] tabular-nums">
+                  -- ms
+                </p>
+              </div>
+            ))}
+          </div>
         </div>
       ) : (
-        <div className="mt-3 space-y-3">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-muted-foreground font-mono text-[11px]">
-                Turn <code className="text-foreground">{latestTurn.turn_id}</code>
-              </span>
-              {latestTurn.cache_hit === true && (
-                <span
-                  data-testid="cache-hit-badge"
-                  className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300"
-                  title="Served pre-encoded Opus audio from SemanticAudioCache with $0 LLM and $0 TTS cost"
-                >
-                  <Zap className="size-2.5" aria-hidden="true" />
-                  <span>Cache Hit ($0 LLM/TTS)</span>
+        <div>
+          <div className="px-4 py-4 sm:px-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-xs text-[var(--ink-secondary)]">
+                  Turn <code className="text-[var(--ink)]">{latestTurn.turn_id}</code>
                 </span>
-              )}
+                {latestTurn.cache_hit === true && (
+                  <span
+                    data-testid="cache-hit-badge"
+                    className="inline-flex items-center gap-1 rounded-sm border border-[var(--status-ok)] bg-[var(--status-ok-bg)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--status-ok)]"
+                    title="Served pre-encoded Opus audio from SemanticAudioCache with $0 LLM and $0 TTS cost"
+                  >
+                    <Zap className="size-3" aria-hidden="true" />
+                    <span>Cache Hit ($0 LLM/TTS)</span>
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-baseline gap-2">
+                <span className="font-mono text-xs text-[var(--ink-muted)] uppercase">E2E</span>
+                <span className="font-mono text-2xl font-semibold text-[var(--accent)] tabular-nums">
+                  {latestTurn.e2e_ms.toFixed(1)} ms
+                </span>
+              </div>
             </div>
-            <div className="flex items-baseline gap-2">
-              <span className="text-muted-foreground font-mono text-[10px] uppercase">E2E</span>
-              <span className="text-primary font-mono text-base font-bold">
-                {latestTurn.e2e_ms.toFixed(1)} ms
-              </span>
+
+            <div
+              className="mt-3 flex h-3 w-full overflow-hidden rounded-sm border border-[var(--hairline)] bg-[var(--surface-inset)]"
+              role="img"
+              aria-label={`Latest turn latency waterfall totaling ${latestTurn.e2e_ms.toFixed(1)} milliseconds`}
+            >
+              {HOPS.map((hop) => {
+                const value = Math.max(0, latestTurn[hop.key]);
+                if (value <= 0 || hopTotal <= 0) return null;
+                const pct = Math.max(2, (value / hopTotal) * 100);
+                const isSlowest = hop.key === slowestHopKey;
+                return (
+                  <div
+                    key={hop.key}
+                    style={{
+                      width: `${pct}%`,
+                      backgroundColor: isSlowest ? 'var(--accent)' : hop.toneVar,
+                    }}
+                    title={`${hop.label}: ${value.toFixed(1)} ms${isSlowest ? ' (slowest hop)' : ''}`}
+                    className="h-full border-r border-[var(--surface)] last:border-r-0"
+                  />
+                );
+              })}
             </div>
           </div>
 
-          {/* Horizontal Stacked Waterfall Bar */}
-          <div
-            className="bg-muted flex h-4 w-full overflow-hidden rounded-full border border-white/10"
-            role="img"
-            aria-label={`Latest turn latency waterfall totaling ${latestTurn.e2e_ms.toFixed(1)} milliseconds`}
-          >
-            {HOPS.map((hop) => {
-              const value = Math.max(0, latestTurn[hop.key]);
-              if (value <= 0 || hopTotal <= 0) return null;
-              const pct = Math.max(1.5, (value / hopTotal) * 100);
-              return (
-                <div
-                  key={hop.key}
-                  style={{ width: `${pct}%` }}
-                  title={`${hop.label}: ${value.toFixed(1)} ms`}
-                  className={cn(hop.colorClass, 'h-full border-r border-black/30 last:border-r-0')}
-                />
-              );
-            })}
-          </div>
-
-          {/* Hop Readout Grid */}
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+          <div className="grid grid-cols-2 divide-y divide-[var(--hairline)] border-t border-[var(--hairline)] sm:grid-cols-5 sm:divide-x sm:divide-y-0">
             {HOPS.map((hop) => {
               const value = latestTurn[hop.key];
+              const isSlowest = hop.key === slowestHopKey && value > 0;
               return (
                 <div
                   key={hop.key}
-                  className="border-border/70 bg-background/60 rounded-md border px-2 py-1.5"
+                  className={cn('px-3 py-2.5', isSlowest && 'bg-[var(--accent-subtle)]')}
                 >
                   <div className="flex items-center gap-1.5">
-                    <span className={cn('size-2 rounded-full', hop.dotClass)} aria-hidden="true" />
-                    <span className="text-muted-foreground font-mono text-[10px]">{hop.label}</span>
+                    <span
+                      className="size-2 shrink-0 rounded-[1px]"
+                      style={{ backgroundColor: isSlowest ? 'var(--accent)' : hop.toneVar }}
+                      aria-hidden="true"
+                    />
+                    <span className="font-mono text-xs text-[var(--ink-muted)]">{hop.label}</span>
                   </div>
-                  <p className="mt-0.5 font-mono text-xs font-semibold">{value.toFixed(1)} ms</p>
+                  <p
+                    className={cn(
+                      'mt-1 font-mono text-sm tabular-nums',
+                      isSlowest ? 'font-semibold text-[var(--accent)]' : 'text-[var(--ink)]'
+                    )}
+                  >
+                    {value.toFixed(1)} ms
+                  </p>
                 </div>
               );
             })}
           </div>
 
-          {/* Active Provider Stack */}
-          <div className="flex flex-wrap items-center gap-1.5 pt-1">
-            <Activity className="text-muted-foreground size-3" aria-hidden="true" />
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[var(--hairline)] bg-[var(--surface-inset)] px-4 py-2 font-mono text-xs text-[var(--ink-secondary)] sm:px-5">
             {Object.entries(latestTurn.provider_stack).map(([k, v]) => (
-              <span
-                key={k}
-                className="border-border/70 bg-muted/60 text-muted-foreground rounded border px-1.5 py-0.5 font-mono text-[10px]"
-              >
+              <span key={k}>
                 {k}:{v}
               </span>
             ))}

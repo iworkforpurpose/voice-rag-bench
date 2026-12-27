@@ -1,35 +1,24 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MessageSquareText, Send, Sparkles } from 'lucide-react';
-import { toast } from 'sonner';
-import {
-  useAgent,
-  useChat,
-  useDataChannel,
-  useSessionContext,
-  useSessionMessages,
-} from '@livekit/components-react';
-import { AgentChatTranscript } from '@/components/agents-ui/agent-chat-transcript';
-import { AgentControlBar } from '@/components/agents-ui/agent-control-bar';
-import { TileLayout } from '@/components/agents-ui/blocks/agent-session-view-01/components/tile-view';
+import { useEffect, useRef, useState } from 'react';
+import { useDataChannel } from '@livekit/components-react';
 import { CitationsPanel } from '@/components/playground/citations-panel';
 import { LatencyWaterfallHud } from '@/components/playground/latency-waterfall-hud';
-import { createQueuedPromptCoordinator } from '@/lib/playground-session-helpers';
-import {
-  type CitationsPayload,
-  SAMPLE_PROMPTS,
-  type SamplePrompt,
-  type TurnTelemetryPayload,
-} from '@/lib/playground-types';
-import { cn } from '@/lib/shadcn/utils';
+import { VoiceStage } from '@/components/playground/voice-stage';
+import { WorkbenchShell } from '@/components/playground/workbench-shell';
+import type { CitationsPayload, SamplePrompt, TurnTelemetryPayload } from '@/lib/playground-types';
 
 interface PlaygroundSessionViewProps {
-  themeMode: 'dark' | 'light';
-  isVideoInputSupported: boolean;
   queuedPrompt: SamplePrompt | null;
   onQueuedPromptConsumed: () => void;
   onSessionEnded: () => void;
+  isConnected: boolean;
+  selectedPrompt: SamplePrompt | null;
+  onSelectPrompt: (prompt: SamplePrompt | null) => void;
+  startError: string | null;
+  isStarting: boolean;
+  onStartCall: () => void;
+  welcomeView: React.ReactNode;
 }
 
 function decodeDataPayload<T>(payload: Uint8Array): T | null {
@@ -42,21 +31,12 @@ function decodeDataPayload<T>(payload: Uint8Array): T | null {
 }
 
 export function PlaygroundSessionView({
-  themeMode,
-  isVideoInputSupported,
   queuedPrompt,
   onQueuedPromptConsumed,
   onSessionEnded,
-  ref,
-  className,
-  ...props
-}: React.ComponentProps<'div'> & PlaygroundSessionViewProps) {
-  const session = useSessionContext();
-  const { messages } = useSessionMessages(session);
-  const agent = useAgent();
-  const { send, isSending } = useChat();
-
-  const [isChatOpen, setIsChatOpen] = useState(true);
+  isConnected,
+  welcomeView,
+}: PlaygroundSessionViewProps) {
   const [latestCitations, setLatestCitations] = useState<CitationsPayload | null>(null);
   const [latestTurn, setLatestTurn] = useState<TurnTelemetryPayload | null>(null);
   const [turnCount, setTurnCount] = useState(0);
@@ -64,36 +44,16 @@ export function PlaygroundSessionView({
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
   const sessionStartRef = useRef<number>(Date.now());
-  const queuedCoordinator = useMemo(() => createQueuedPromptCoordinator(450), []);
-  const sendRef = useRef(send);
-  sendRef.current = send;
-  const onQueuedPromptConsumedRef = useRef(onQueuedPromptConsumed);
-  onQueuedPromptConsumedRef.current = onQueuedPromptConsumed;
 
-  // Elapsed session clock
   useEffect(() => {
+    if (!isConnected) return;
     sessionStartRef.current = Date.now();
     const timer = setInterval(() => {
       setElapsedSeconds(Math.floor((Date.now() - sessionStartRef.current) / 1000));
     }, 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [isConnected]);
 
-  // Auto-send queued pre-call prompt once the agent joins
-  useEffect(() => {
-    return queuedCoordinator.schedule(
-      queuedPrompt,
-      agent.isConnected,
-      (query) => sendRef.current(query),
-      () => onQueuedPromptConsumedRef.current(),
-      (err) => {
-        console.error(err);
-        toast.error('Failed to send queued prompt to agent');
-      }
-    );
-  }, [queuedPrompt, agent.isConnected, queuedCoordinator]);
-
-  // Listen to rag.citations DataChannel topic
   useDataChannel('rag.citations', (msg) => {
     const parsed = decodeDataPayload<CitationsPayload>(msg.payload);
     if (parsed && Array.isArray(parsed.citations)) {
@@ -101,7 +61,6 @@ export function PlaygroundSessionView({
     }
   });
 
-  // Listen to rag.telemetry DataChannel topic
   useDataChannel('rag.telemetry', (msg) => {
     const parsed = decodeDataPayload<TurnTelemetryPayload>(msg.payload);
     if (parsed && typeof parsed.e2e_ms === 'number') {
@@ -111,149 +70,34 @@ export function PlaygroundSessionView({
     }
   });
 
-  const handlePromptSend = useCallback(
-    async (query: string) => {
-      if (!session.isConnected || !agent.isConnected || isSending) return;
-      try {
-        await send(query);
-      } catch (err) {
-        console.error(err);
-        toast.error('Failed to send prompt to agent');
-      }
-    },
-    [session.isConnected, agent.isConnected, isSending, send]
-  );
-
-  const handleDisconnect = useCallback(() => {
-    void session.end().finally(() => {
-      onSessionEnded();
-    });
-  }, [session, onSessionEnded]);
+  const inspectorCount = (latestCitations?.citations.length ?? 0) + (turnCount > 0 ? 1 : 0);
 
   return (
-    <div
-      ref={ref}
-      className={cn('mx-auto w-full max-w-7xl px-4 py-4 sm:px-6 sm:py-6', className)}
-      {...props}
-    >
-      <div className="grid gap-4 lg:grid-cols-12">
-        {/* Left Stage: Voice Visualizer + Transcript + Controls */}
-        <section
-          aria-label="Live voice stage"
-          className="border-border bg-card @container/agent-session-block relative flex min-h-[540px] flex-col overflow-hidden rounded-xl border lg:col-span-7 lg:h-[calc(100svh-6.5rem)]"
-        >
-          {/* Top Stage Bar */}
-          <div className="border-border/80 bg-card/90 relative z-20 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5">
-            <div className="flex items-center gap-2">
-              <span
-                className={cn(
-                  'size-2 shrink-0 rounded-full',
-                  agent.isConnected ? 'bg-emerald-400' : 'bg-amber-400 motion-safe:animate-pulse'
-                )}
-                aria-hidden="true"
-              />
-              <span className="font-mono text-xs font-medium">
-                {agent.isConnected
-                  ? `Agent ${agent.state ?? 'listening'}`
-                  : 'Connecting to ap-south voice worker (first call may take ~5–10s to wake)...'}
-              </span>
-              <span className="sr-only" role="status" aria-live="polite">
-                {agent.isConnected
-                  ? 'Voice worker connected'
-                  : 'Connecting to ap-south voice worker (first call may take 5 to 10 seconds to wake)'}
-              </span>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setIsChatOpen((prev) => !prev)}
-              className="border-border bg-background/70 hover:bg-accent text-muted-foreground hover:text-foreground inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 font-mono text-[11px]"
-            >
-              <MessageSquareText className="size-3.5" aria-hidden="true" />
-              <span>{isChatOpen ? 'Hide Transcript' : 'Show Transcript'}</span>
-            </button>
-          </div>
-
-          {/* Main Voice Visualizer + Transcript Area */}
-          <div className="relative min-h-[300px] flex-1 overflow-hidden">
-            {isChatOpen && (
-              <div className="absolute inset-x-0 top-24 bottom-0 z-10 overflow-hidden sm:top-28">
-                <AgentChatTranscript
-                  agentState={agent.state}
-                  messages={messages}
-                  className="mx-auto h-full max-w-2xl **:data-[slot=message-scroller-content]:p-4"
-                />
-              </div>
-            )}
-
-            <TileLayout
-              isChatOpen={isChatOpen}
-              themeMode={themeMode}
-              audioVisualizer={{ type: 'bar' }}
-            />
-          </div>
-
-          {/* Live Quick Prompt Chips + Control Bar */}
-          <div className="border-border/80 bg-card/95 relative z-20 border-t p-3 sm:p-4">
-            <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
-              <span className="text-muted-foreground inline-flex items-center gap-1 font-mono text-[10px] uppercase">
-                <Sparkles className="text-primary size-3" aria-hidden="true" />
-                Ask now:
-              </span>
-              {SAMPLE_PROMPTS.map((prompt) => (
-                <button
-                  key={prompt.id}
-                  type="button"
-                  disabled={!agent.isConnected || isSending}
-                  onClick={() => void handlePromptSend(prompt.query)}
-                  className="border-border bg-background/70 hover:border-primary/50 hover:bg-primary/10 inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[11px] transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-                  title={prompt.query}
-                >
-                  <span>{prompt.label}</span>
-                  <Send className="size-2.5 opacity-70" aria-hidden="true" />
-                </button>
-              ))}
-            </div>
-
-            <AgentControlBar
-              variant="livekit"
-              controls={{
-                leave: true,
-                microphone: true,
-                chat: true,
-                camera: isVideoInputSupported,
-                screenShare: isVideoInputSupported,
-              }}
-              isChatOpen={isChatOpen}
-              isChatReady={agent.isConnected}
-              chatDisabledPlaceholder="Waiting for voice agent to join..."
-              isConnected={session.isConnected}
-              onDisconnect={handleDisconnect}
-              onIsChatOpenChange={setIsChatOpen}
-              onChatError={(err) => {
-                const desc = err instanceof Error ? err.message : 'Unable to send chat message';
-                toast.error('Failed to send message to agent', { description: desc });
-              }}
-            />
-          </div>
-        </section>
-
-        {/* Right Telemetry & Citations Sidebar */}
-        <aside
-          aria-label="Live RAG telemetry and citations"
-          className="flex flex-col gap-4 lg:col-span-5 lg:h-[calc(100svh-6.5rem)]"
-        >
+    <WorkbenchShell
+      inspectorCount={inspectorCount}
+      leftPane={
+        isConnected ? (
+          <VoiceStage
+            queuedPrompt={queuedPrompt}
+            onQueuedPromptConsumed={onQueuedPromptConsumed}
+            onSessionEnded={onSessionEnded}
+            elapsedSeconds={elapsedSeconds}
+          />
+        ) : (
+          welcomeView
+        )
+      }
+      rightPane={
+        <>
           <LatencyWaterfallHud
             latestTurn={latestTurn}
             turnCount={turnCount}
             totalCostUsd={totalCostUsd}
             elapsedSeconds={elapsedSeconds}
           />
-          <div className="min-h-0 flex-1 overflow-hidden *:h-full">
-            <CitationsPanel latestCitations={latestCitations} />
-          </div>
-        </aside>
-      </div>
-    </div>
+          <CitationsPanel latestCitations={latestCitations} />
+        </>
+      }
+    />
   );
 }

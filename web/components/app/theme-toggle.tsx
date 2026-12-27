@@ -1,7 +1,8 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { useTheme } from 'next-themes';
-import { MonitorIcon, MoonIcon, SunIcon } from '@phosphor-icons/react';
+import { Moon, Sun } from 'lucide-react';
 import { cn } from '@/lib/shadcn/utils';
 
 interface ThemeToggleProps {
@@ -9,51 +10,46 @@ interface ThemeToggleProps {
 }
 
 export function ThemeToggle({ className }: ThemeToggleProps) {
-  const { theme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const activeTheme = mounted && resolvedTheme === 'dark' ? 'dark' : 'light';
+  const nextTheme = activeTheme === 'dark' ? 'light' : 'dark';
+
+  useEffect(() => {
+    if (!mounted) return;
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+    if (meta) {
+      meta.content = activeTheme;
+    }
+  }, [activeTheme, mounted]);
 
   return (
-    <div
+    <button
+      type="button"
+      onClick={() => setTheme(nextTheme)}
+      aria-label={`Switch to ${nextTheme} theme`}
+      aria-pressed={activeTheme === 'dark'}
       className={cn(
-        'text-foreground bg-background flex w-full flex-row justify-end divide-x overflow-hidden rounded-full border',
+        'ui-target ui-fast-transition inline-flex cursor-pointer items-center justify-center gap-2 rounded-sm border border-[var(--control-border)] bg-[var(--surface)] px-3 font-mono text-xs font-semibold text-[var(--ink)] hover:bg-[var(--surface-inset)]',
         className
       )}
     >
-      <span className="sr-only">Color scheme toggle</span>
-      <button type="button" onClick={() => setTheme('dark')} className="cursor-pointer p-1 pl-1.5">
-        <span className="sr-only">Enable dark color scheme</span>
-        <MoonIcon
-          suppressHydrationWarning
-          size={16}
-          weight="bold"
-          className={cn(theme !== 'dark' && 'opacity-25')}
+      <span className="relative inline-flex size-4 items-center justify-center" aria-hidden="true">
+        <Sun
+          className="ui-icon-morph absolute size-4"
+          data-state={activeTheme === 'light' ? 'visible' : 'hidden'}
         />
-      </button>
-      <button
-        type="button"
-        onClick={() => setTheme('light')}
-        className="cursor-pointer px-1.5 py-1"
-      >
-        <span className="sr-only">Enable light color scheme</span>
-        <SunIcon
-          suppressHydrationWarning
-          size={16}
-          weight="bold"
-          className={cn(theme !== 'light' && 'opacity-25')}
+        <Moon
+          className="ui-icon-morph absolute size-4"
+          data-state={activeTheme === 'dark' ? 'visible' : 'hidden'}
         />
-      </button>
-      <button
-        type="button"
-        onClick={() => setTheme('system')}
-        className="cursor-pointer p-1 pr-1.5"
-      >
-        <span className="sr-only">Enable system color scheme</span>
-        <MonitorIcon
-          suppressHydrationWarning
-          size={16}
-          weight="bold"
-          className={cn(theme !== 'system' && 'opacity-25')}
-        />
-      </button>
-    </div>
+      </span>
+      <span className="hidden sm:inline">{activeTheme === 'dark' ? 'Dark' : 'Light'}</span>
+    </button>
   );
 }

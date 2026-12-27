@@ -2,13 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TokenSource } from 'livekit-client';
+import { AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { useSession } from '@livekit/components-react';
-import { WarningIcon } from '@phosphor-icons/react/dist/ssr';
 import { AgentSessionProvider } from '@/components/agents-ui/agent-session-provider';
-import { StartAudioButton } from '@/components/agents-ui/start-audio-button';
 import { ViewController } from '@/components/app/view-controller';
 import { WelcomeView } from '@/components/app/welcome-view';
+import { CitationsPanel } from '@/components/playground/citations-panel';
+import { LatencyWaterfallHud } from '@/components/playground/latency-waterfall-hud';
+import { WorkbenchShell } from '@/components/playground/workbench-shell';
 import { Toaster } from '@/components/ui/sonner';
 import { useAgentErrors } from '@/hooks/useAgentErrors';
 import { useDebugMode } from '@/hooks/useDebug';
@@ -54,7 +56,6 @@ function ActiveVoiceSession({
   tokenServerId,
   tokenEndpoint,
   agentName,
-  isVideoInputSupported,
   selectedPrompt,
   onSelectPrompt,
   startError,
@@ -73,7 +74,6 @@ function ActiveVoiceSession({
     if (!tokenEndpoint.startsWith('/')) {
       return TokenSource.endpoint(tokenEndpoint);
     }
-    // Coalesce prepareConnection() and session.start() token fetches within one attempt.
     let inFlightToken: Promise<TokenApiResponse> | null = null;
     return TokenSource.custom(async (options) => {
       if (inFlightToken) {
@@ -128,6 +128,7 @@ function ActiveVoiceSession({
 
   useEffect(() => {
     let cancelled = false;
+    let startFailed = false;
 
     sessionRef.current
       .start()
@@ -137,6 +138,7 @@ function ActiveVoiceSession({
         }
       })
       .catch((error: unknown) => {
+        startFailed = true;
         if (cancelled) return;
         const msg = error instanceof Error ? error.message : 'Unable to start voice session';
         onStartFailed(msg);
@@ -144,7 +146,9 @@ function ActiveVoiceSession({
 
     return () => {
       cancelled = true;
-      void sessionRef.current.end().catch(() => {});
+      if (!startFailed) {
+        void sessionRef.current.end().catch(() => {});
+      }
     };
   }, [onStartFailed, onStartSuccess]);
 
@@ -160,9 +164,8 @@ function ActiveVoiceSession({
   return (
     <AgentSessionProvider session={session}>
       <AppSetup />
-      <main className="flex min-h-[calc(100svh-3.5rem)] w-full flex-col justify-center">
+      <main className="w-full">
         <ViewController
-          isVideoInputSupported={isVideoInputSupported}
           selectedPrompt={selectedPrompt}
           onSelectPrompt={onSelectPrompt}
           startError={startError}
@@ -171,7 +174,6 @@ function ActiveVoiceSession({
           onSessionEnded={onSessionEnded}
         />
       </main>
-      <StartAudioButton label="Start Audio" />
     </AgentSessionProvider>
   );
 }
@@ -228,29 +230,36 @@ export function App({ tokenServerId, tokenEndpoint, agentName, isVideoInputSuppo
           onRetryStart={handleStartCall}
         />
       ) : (
-        <main className="flex min-h-[calc(100svh-3.5rem)] w-full flex-col justify-center">
-          <WelcomeView
-            selectedPrompt={selectedPrompt}
-            onSelectPrompt={setSelectedPrompt}
-            startError={startError}
-            isStarting={isStarting}
-            onStartCall={handleStartCall}
+        <main className="w-full">
+          <WorkbenchShell
+            leftPane={
+              <WelcomeView
+                selectedPrompt={selectedPrompt}
+                onSelectPrompt={setSelectedPrompt}
+                startError={startError}
+                isStarting={isStarting}
+                onStartCall={handleStartCall}
+              />
+            }
+            rightPane={
+              <>
+                <LatencyWaterfallHud
+                  latestTurn={null}
+                  turnCount={0}
+                  totalCostUsd={0}
+                  elapsedSeconds={0}
+                />
+                <CitationsPanel latestCitations={null} />
+              </>
+            }
           />
         </main>
       )}
       <Toaster
         icons={{
-          warning: <WarningIcon weight="bold" />,
+          warning: <AlertTriangle className="size-4" aria-hidden="true" />,
         }}
         position="top-center"
-        className="toaster group"
-        style={
-          {
-            '--normal-bg': 'var(--popover)',
-            '--normal-text': 'var(--popover-foreground)',
-            '--normal-border': 'var(--border)',
-          } as React.CSSProperties
-        }
       />
     </>
   );

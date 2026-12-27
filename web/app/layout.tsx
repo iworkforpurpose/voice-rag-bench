@@ -46,25 +46,31 @@ export default function RootLayout({ children }: RootLayoutProps) {
     <html
       lang="en"
       suppressHydrationWarning
-      className={cn(
-        publicSans.variable,
-        commitMono.variable,
-        'scroll-smooth font-sans antialiased'
-      )}
+      className={cn(publicSans.variable, commitMono.variable, 'font-sans antialiased')}
     >
       <head>
-        <title>voice-rag-bench · Real-Time Multilingual Voice RAG</title>
-        <meta name="color-scheme" content="dark light" />
+        <title>voice-rag-bench | Real-Time Multilingual Voice RAG</title>
+        <meta name="color-scheme" content="light dark" />
         <meta
           name="description"
           content="Domain-agnostic bilingual Voice RAG benchmarking platform comparing LiveKit Agents and Pipecat."
         />
       </head>
       <body className="min-h-svh overflow-x-hidden">
-        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="light"
+          enableSystem={false}
+          disableTransitionOnChange
+        >
+          <a href="#main-content" className="skip-link">
+            Skip to main content
+          </a>
           <div className="flex min-h-svh flex-col">
             <TopNav />
-            <div className="flex-1">{children}</div>
+            <div id="main-content" tabIndex={-1} className="flex-1 outline-none">
+              {children}
+            </div>
           </div>
         </ThemeProvider>
       </body>

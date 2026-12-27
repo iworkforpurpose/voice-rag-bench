@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy, Mic, ShieldAlert, Sparkles } from 'lucide-react';
+import { Check, Copy, Mic } from 'lucide-react';
+import { ErrorBanner } from '@/components/ui/async-states';
 import { Button } from '@/components/ui/button';
 import { copyTextSafely } from '@/lib/playground-session-helpers';
 import { SAMPLE_PROMPTS, type SamplePrompt } from '@/lib/playground-types';
@@ -24,7 +25,7 @@ export function WelcomeView({
   ref,
   className,
   ...props
-}: React.ComponentProps<'div'> & WelcomeViewProps) {
+}: React.ComponentProps<'section'> & WelcomeViewProps) {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -48,127 +49,123 @@ export function WelcomeView({
       }
       copyTimerRef.current = setTimeout(() => {
         setCopiedId((prev) => (prev === prompt.id ? null : prev));
-      }, 1800);
+      }, 1200);
     }
   };
 
   return (
-    <div
+    <section
       ref={ref}
-      className={cn('mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8 sm:px-6', className)}
+      aria-labelledby="workbench-heading"
+      className={cn('rounded-sm border border-[var(--hairline)] bg-[var(--surface)]', className)}
       {...props}
     >
-      {/* Hero Header */}
-      <section className="border-border bg-card rounded-2xl border p-6 shadow-sm sm:p-8">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="border-primary/30 bg-primary/10 text-primary inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[11px] font-medium">
-            <Sparkles className="size-3.5" aria-hidden="true" />
-            Pacific Crest University · Bilingual Admissions RAG
-          </span>
-          <span className="text-muted-foreground font-mono text-[11px]">
-            EN / HI / Hinglish · Hybrid Dense + BM25 RRF
-          </span>
-        </div>
-
-        <h1 className="mt-4 text-2xl font-semibold tracking-tight sm:text-3xl">
-          Live Voice RAG Playground
-        </h1>
-        <p className="text-muted-foreground mt-2 max-w-2xl text-sm leading-relaxed">
-          Speak in English, Hindi, or Hinglish—or click a sample prompt below. Grounded source
-          citations (<code className="text-foreground font-mono text-xs">rag.citations</code>) and
-          per-hop turn latency &amp; cost (
-          <code className="text-foreground font-mono text-xs">rag.telemetry</code>) stream live over
-          WebRTC DataChannels.
+      <div className="border-b border-[var(--hairline)] px-4 py-6 sm:px-6">
+        <p className="font-mono text-xs text-[var(--ink-muted)]">
+          Pacific Crest University · EN / HI / Hinglish · Dense + BM25 RRF
         </p>
+        <h1
+          id="workbench-heading"
+          className="mt-2 text-2xl font-semibold tracking-tight text-[var(--ink)]"
+        >
+          Live Voice RAG Workbench
+        </h1>
+        <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">
+          Speak in English, Hindi, or Hinglish, or stage a sample query below. Grounded citations (
+          <code className="font-mono text-xs text-[var(--ink)]">rag.citations</code>) and per-hop
+          latency (<code className="font-mono text-xs text-[var(--ink)]">rag.telemetry</code>)
+          stream over WebRTC DataChannels.
+        </p>
+      </div>
 
-        {/* Sample Bilingual Prompts */}
-        <div className="mt-6">
-          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-muted-foreground font-mono text-[11px] font-semibold tracking-wider uppercase">
-              Sample Bilingual Prompts (Click to Queue &amp; Copy)
-            </p>
-            {selectedPrompt && (
+      <div className="px-4 py-6 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-mono text-xs font-semibold text-[var(--ink-muted)] uppercase">
+            Sample Bilingual Prompts (Click to Queue &amp; Copy)
+          </h2>
+          {selectedPrompt && (
+            <Button type="button" variant="ghost" size="sm" onClick={() => onSelectPrompt(null)}>
+              Clear queued prompt
+            </Button>
+          )}
+        </div>
+
+        <div className="mt-3 divide-y divide-[var(--hairline)] rounded-sm border border-[var(--hairline)]">
+          {SAMPLE_PROMPTS.map((prompt) => {
+            const isSelected = selectedPrompt?.id === prompt.id;
+            const isCopied = copiedId === prompt.id;
+            return (
               <button
+                key={prompt.id}
                 type="button"
-                onClick={() => onSelectPrompt(null)}
-                className="text-muted-foreground hover:text-foreground font-mono text-[11px] underline underline-offset-4"
+                onClick={() => void handleChipClick(prompt)}
+                aria-pressed={isSelected}
+                className={cn(
+                  'ui-target ui-fast-transition flex w-full cursor-pointer flex-col gap-2 px-4 py-3.5 text-left',
+                  isSelected
+                    ? 'border-l-2 border-l-[var(--accent)] bg-[var(--accent-subtle)]'
+                    : 'bg-[var(--surface)] hover:bg-[var(--surface-inset)]'
+                )}
               >
-                Clear queued prompt
-              </button>
-            )}
-          </div>
-
-          <div className="grid gap-2.5 md:grid-cols-3">
-            {SAMPLE_PROMPTS.map((prompt) => {
-              const isSelected = selectedPrompt?.id === prompt.id;
-              const isCopied = copiedId === prompt.id;
-              return (
-                <button
-                  key={prompt.id}
-                  type="button"
-                  onClick={() => void handleChipClick(prompt)}
-                  aria-pressed={isSelected}
-                  className={cn(
-                    'focus-visible:ring-ring flex cursor-pointer flex-col justify-between rounded-xl border p-3.5 text-left transition-all focus-visible:ring-2 focus-visible:outline-none',
-                    isSelected
-                      ? 'border-primary bg-primary/10'
-                      : 'border-border bg-background/60 hover:border-primary/40 hover:bg-muted/40'
-                  )}
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-primary font-mono text-[10px] font-semibold tracking-wide uppercase">
-                        {prompt.tag}
-                      </span>
-                      {isCopied ? (
-                        <Check className="size-3.5 text-emerald-400" aria-hidden="true" />
-                      ) : (
-                        <Copy className="text-muted-foreground size-3.5" aria-hidden="true" />
-                      )}
-                    </div>
-                    <p className="mt-1 text-xs font-semibold">{prompt.label}</p>
-                    <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
-                      &ldquo;{prompt.query}&rdquo;
-                    </p>
-                  </div>
-                  {isSelected && (
-                    <span className="text-primary mt-2 font-mono text-[10px] font-medium">
-                      Queued — will send automatically on connect
+                <div className="flex w-full items-start justify-between gap-3">
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                    <span className="font-mono text-xs font-semibold text-[var(--ink)]">
+                      {prompt.label}
                     </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+                    <span className="font-mono text-xs text-[var(--ink-muted)]">{prompt.tag}</span>
+                  </div>
+
+                  <span className="inline-flex shrink-0 items-center gap-1.5 font-mono text-xs text-[var(--ink-muted)]">
+                    {isCopied && <span>Copied</span>}
+                    <span
+                      className="relative inline-flex size-4 items-center justify-center"
+                      aria-hidden="true"
+                    >
+                      <Copy
+                        className="ui-icon-morph absolute size-3.5"
+                        data-state={isCopied ? 'hidden' : 'visible'}
+                      />
+                      <Check
+                        className="ui-icon-morph absolute size-3.5 text-[var(--status-ok)]"
+                        data-state={isCopied ? 'visible' : 'hidden'}
+                      />
+                    </span>
+                  </span>
+                </div>
+
+                <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">
+                  &ldquo;{prompt.query}&rdquo;
+                </p>
+
+                {isSelected && (
+                  <span className="font-mono text-xs font-semibold text-[var(--accent)]">
+                    Queued to send automatically on connect
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
 
-        {/* Error Alert if token endpoint returned 429 or failure */}
-        {startError && (
-          <div
-            role="alert"
-            className="border-destructive/40 bg-destructive/10 text-destructive mt-5 flex items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-xs"
-          >
-            <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            <span>{startError}</span>
-          </div>
-        )}
+        {startError && <ErrorBanner className="mt-4" message={startError} />}
+      </div>
 
-        {/* Start Call Action */}
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t pt-5">
-          <div className="text-muted-foreground font-mono text-[11px]">
-            <span>3-min session cap · 5-min short-lived JWT · Explicit agent dispatch</span>
-          </div>
-          <Button
-            size="lg"
-            disabled={isStarting}
-            onClick={onStartCall}
-            className="min-w-56 cursor-pointer rounded-full font-mono text-xs font-bold tracking-wider uppercase"
-          >
-            <Mic className="size-4" aria-hidden="true" />
-            {isStarting ? 'Connecting...' : 'Start Voice Call'}
-          </Button>
-        </div>
-      </section>
-    </div>
+      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--hairline)] bg-[var(--surface-inset)] px-4 py-4 sm:px-6">
+        <p className="font-mono text-xs text-[var(--ink-muted)]">
+          3-min session cap · 5-min short-lived JWT · Explicit agent dispatch
+        </p>
+        <Button
+          type="button"
+          variant="primary"
+          size="lg"
+          isPending={isStarting}
+          onClick={onStartCall}
+          className="w-full sm:w-auto"
+        >
+          {!isStarting && <Mic className="size-4" aria-hidden="true" />}
+          <span>{isStarting ? 'Connecting...' : 'Start Voice Call'}</span>
+        </Button>
+      </div>
+    </section>
   );
 }

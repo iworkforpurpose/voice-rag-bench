@@ -1,6 +1,6 @@
 'use client';
 
-import { AlertTriangle, Archive, BookOpen, ExternalLink, FileText } from 'lucide-react';
+import { AlertTriangle, Archive, ExternalLink } from 'lucide-react';
 import type { CitationsPayload } from '@/lib/playground-types';
 import { cn } from '@/lib/shadcn/utils';
 
@@ -16,35 +16,32 @@ export function CitationsPanel({ latestCitations }: CitationsPanelProps) {
   return (
     <section
       aria-labelledby="citations-panel-heading"
-      className="border-border bg-card flex min-h-[260px] flex-col rounded-xl border"
+      className="flex flex-col rounded-sm border border-[var(--hairline)] bg-[var(--surface)]"
     >
-      <div className="border-border/80 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hairline)] px-4 py-3 sm:px-5">
         <div className="flex items-center gap-2">
-          <BookOpen className="text-primary size-4" aria-hidden="true" />
           <h2
             id="citations-panel-heading"
-            className="font-mono text-xs font-semibold tracking-wider uppercase"
+            className="font-mono text-xs font-semibold tracking-wide text-[var(--ink)] uppercase"
           >
             Source Citations
           </h2>
-          <span className="border-border bg-muted text-muted-foreground rounded px-1.5 py-0.5 font-mono text-[10px]">
-            rag.citations
-          </span>
+          <span className="font-mono text-xs text-[var(--ink-muted)]">rag.citations</span>
         </div>
 
         {latestCitations && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="border-border bg-secondary text-secondary-foreground rounded px-2 py-0.5 font-mono text-[11px]">
+          <div className="flex flex-wrap items-center gap-2 font-mono text-xs tabular-nums">
+            <span className="text-[var(--ink-secondary)]">
               {latestCitations.citations.length} docs · {latestCitations.latency_ms.toFixed(1)} ms
             </span>
             {latestCitations.include_archived && (
-              <span className="inline-flex items-center gap-1 rounded border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] text-amber-300">
+              <span className="inline-flex items-center gap-1 rounded-sm border border-[var(--status-warn)] bg-[var(--status-warn-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--status-warn)]">
                 <Archive className="size-3" aria-hidden="true" />
                 Archived 2026
               </span>
             )}
             {latestCitations.low_confidence && (
-              <span className="inline-flex items-center gap-1 rounded border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 font-mono text-[11px] text-rose-300">
+              <span className="inline-flex items-center gap-1 rounded-sm border border-[var(--status-fail)] bg-[var(--status-fail-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--status-fail)]">
                 <AlertTriangle className="size-3" aria-hidden="true" />
                 Low Confidence
               </span>
@@ -53,100 +50,99 @@ export function CitationsPanel({ latestCitations }: CitationsPanelProps) {
         )}
       </div>
 
-      <div className="flex-1 space-y-2.5 overflow-y-auto p-4">
-        {!latestCitations ? (
-          <div className="border-border/70 bg-muted/30 text-muted-foreground flex h-full min-h-[180px] flex-col items-center justify-center rounded-lg border border-dashed p-6 text-center">
-            <FileText className="mb-2 size-6 opacity-50" aria-hidden="true" />
-            <p className="text-xs font-medium">Waiting for grounded retrieval...</p>
-            <p className="mt-1 max-w-xs text-[11px] leading-relaxed">
-              Structured citations stream here separately from spoken output whenever{' '}
-              <code className="font-mono">search_knowledge_base</code> runs.
-            </p>
+      {!latestCitations ? (
+        <div className="px-4 py-5 sm:px-5">
+          <p className="font-mono text-xs font-semibold text-[var(--ink)]">
+            Awaiting grounded retrieval
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
+            Structured citation chunks, hybrid Dense + BM25 RRF scores, and effective-year filters
+            stream separately from spoken replies when{' '}
+            <code className="font-mono text-[var(--ink)]">search_knowledge_base</code> runs.
+          </p>
+        </div>
+      ) : (
+        <div>
+          <div className="border-b border-[var(--hairline)] bg-[var(--surface-inset)] px-4 py-2.5 sm:px-5">
+            <p className="font-mono text-xs text-[var(--ink-muted)] uppercase">Retrieved Query</p>
+            <p className="mt-1 text-sm font-semibold text-[var(--ink)]">{latestCitations.query}</p>
           </div>
-        ) : (
-          <>
-            <div className="border-border/70 bg-muted/40 rounded-lg border px-3 py-2">
-              <p className="text-muted-foreground font-mono text-[10px] tracking-wider uppercase">
-                Retrieved Query
+
+          {latestCitations.citations.length === 0 ? (
+            <div className="px-4 py-6 sm:px-5">
+              <p className="font-mono text-xs font-semibold text-[var(--ink)]">
+                No verified chunks above threshold
               </p>
-              <p className="mt-0.5 text-xs font-medium">{latestCitations.query}</p>
+              <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+                The guardrail refused or flagged low retrieval confidence for this turn.
+              </p>
             </div>
-
-            {latestCitations.citations.length === 0 ? (
-              <p className="text-muted-foreground rounded-lg border border-dashed p-4 text-center text-xs">
-                No verified chunks matched above confidence threshold.
-              </p>
-            ) : (
-              <ul className="space-y-2.5">
-                {latestCitations.citations.map((citation, idx) => (
-                  <li
-                    key={`${citation.doc_id}-${citation.section_heading}-${idx}`}
-                    className="border-border/80 bg-background/60 hover:border-primary/40 rounded-lg border p-3 transition-colors"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-primary font-mono text-[11px] font-bold">
-                            [{idx + 1}]
-                          </span>
-                          <h3 className="text-sm leading-snug font-semibold">{citation.title}</h3>
-                        </div>
-                        <p className="text-muted-foreground mt-0.5 font-mono text-[11px]">
-                          {citation.section_heading}
-                        </p>
-                      </div>
-
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        <span
-                          className={cn(
-                            'rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium',
-                            citation.effective_year <= 2026
-                              ? 'border-amber-500/30 bg-amber-500/10 text-amber-300'
-                              : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                          )}
-                        >
-                          {citation.effective_year}
+          ) : (
+            <ul className="divide-y divide-[var(--hairline)]">
+              {latestCitations.citations.map((citation, idx) => (
+                <li
+                  key={`${citation.doc_id}-${citation.section_heading}-${idx}`}
+                  className="px-4 py-4 sm:px-5"
+                >
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-sm font-semibold text-[var(--ink)]">
+                        <span className="mr-2 font-mono text-xs text-[var(--accent)] tabular-nums">
+                          [{idx + 1}]
                         </span>
-                        <span
-                          title="Hybrid Dense + BM25 Reciprocal Rank Fusion score"
-                          className="border-primary/30 bg-primary/10 text-primary rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold"
-                        >
-                          RRF {citation.score.toFixed(3)}
-                        </span>
-                      </div>
+                        {citation.title}
+                      </h3>
+                      <p className="mt-1 font-mono text-xs text-[var(--ink-muted)]">
+                        {citation.section_heading}
+                      </p>
                     </div>
 
-                    <p className="text-muted-foreground mt-2 text-xs leading-relaxed">
-                      {citation.snippet}
-                    </p>
-
-                    <div className="border-border/60 mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t pt-2">
-                      <span className="text-muted-foreground font-mono text-[10px]">
-                        {citation.doc_id}
+                    <div className="flex shrink-0 items-center gap-2 font-mono text-xs tabular-nums">
+                      <span
+                        className={cn(
+                          'rounded-sm border px-1.5 py-0.5 font-semibold',
+                          citation.effective_year <= 2026
+                            ? 'border-[var(--status-warn)] bg-[var(--status-warn-bg)] text-[var(--status-warn)]'
+                            : 'border-[var(--hairline)] bg-[var(--surface-inset)] text-[var(--ink-secondary)]'
+                        )}
+                      >
+                        {citation.effective_year}
                       </span>
-                      {isHttpUrl(citation.source_url) ? (
-                        <a
-                          href={citation.source_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-primary inline-flex items-center gap-1 font-mono text-[10px] hover:underline"
-                        >
-                          Source
-                          <ExternalLink className="size-2.5" aria-hidden="true" />
-                        </a>
-                      ) : (
-                        <span className="text-muted-foreground truncate font-mono text-[10px]">
-                          {citation.source_url}
-                        </span>
-                      )}
+                      <span
+                        title="Hybrid Dense + BM25 Reciprocal Rank Fusion score"
+                        className="font-semibold text-[var(--ink)]"
+                      >
+                        RRF {citation.score.toFixed(3)}
+                      </span>
                     </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
-        )}
-      </div>
+                  </div>
+
+                  <p className="mt-2 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                    {citation.snippet}
+                  </p>
+
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-[var(--ink-muted)]">
+                    <span>{citation.doc_id}</span>
+                    {isHttpUrl(citation.source_url) ? (
+                      <a
+                        href={citation.source_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-semibold text-[var(--accent)] hover:underline"
+                      >
+                        <span>Source</span>
+                        <ExternalLink className="size-3" aria-hidden="true" />
+                      </a>
+                    ) : (
+                      <span className="truncate">{citation.source_url}</span>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
     </section>
   );
 }
