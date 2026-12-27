@@ -1076,21 +1076,29 @@ def prewarm(proc: JobProcess) -> None:
     if settings.ENABLE_SEMANTIC_CACHE:
         kb_hash = compute_kb_hash(pack_path)
         entity_config = load_pack_entity_config(pack_path, chunks)
-        proc.userdata["semantic_cache"] = SemanticAudioCache.from_settings(
+        cache = SemanticAudioCache.from_settings(
             settings,
             embedder=embedder,
             kb_hash=kb_hash,
             entity_config=entity_config,
         )
+        if cache.backend is not None and hasattr(cache.backend, "warmup"):
+            cache.backend.warmup(timeout_s=2.0)
+        proc.userdata["semantic_cache"] = cache
+        cache_mode = (
+            type(cache.backend).__name__ if cache.backend is not None else "in_memory"
+        )
     else:
         proc.userdata["semantic_cache"] = None
+        cache_mode = "disabled"
     gc.collect()
     logger.info(
-        "Prewarmed HybridRetriever (%d chunks from %s, onnx_threads=%d, cache=%s) and Silero VAD",
+        "Prewarmed HybridRetriever (%d chunks from %s, onnx_threads=%d, cache=%s, backend=%s) and Silero VAD",
         len(chunks),
         pack_path,
         PREWARM_ONNX_THREADS,
         settings.ENABLE_SEMANTIC_CACHE,
+        cache_mode,
     )
 
 
@@ -1235,7 +1243,7 @@ async def entrypoint(ctx: JobContext) -> None:
     if semantic_cache is not None and hasattr(ctx, "add_shutdown_callback"):
 
         async def _flush_semantic_cache(_reason: str = "") -> None:
-            await asyncio.to_thread(semantic_cache.flush, 0.5)
+            await asyncio.to_thread(semantic_cache.flush, 2.0)
 
         ctx.add_shutdown_callback(_flush_semantic_cache)
 

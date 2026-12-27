@@ -5,15 +5,18 @@ from __future__ import annotations
 import base64
 import contextlib
 import hashlib
+import http.client
 import json
 import logging
 import queue
 import re
 import sqlite3
+import ssl
 import threading
 import time
 import unicodedata
-import urllib.request
+import urllib.error
+import urllib.parse
 from collections import OrderedDict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -37,7 +40,7 @@ LangScript = Literal["hi", "hinglish", "en"]
 DEFAULT_REDIS_KEY_PREFIX = "vrb:scache:v1"
 DEFAULT_BUCKET_MAX_ENTRIES = 4
 DEFAULT_CACHE_TTL_SECONDS = 604_800
-DEFAULT_REDIS_TIMEOUT_MS = 250
+DEFAULT_REDIS_TIMEOUT_MS = 750
 _WRITE_QUEUE_MAXSIZE = 64
 
 _DEVANAGARI_RE = re.compile(r"[\u0900-\u097F]")
@@ -911,6 +914,105 @@ class _WriteTask:
     ttl_seconds: int
 
 
+class _KeepAliveJsonClient:
+    """Thread-safe persistent HTTP(S) client for Upstash REST commands."""
+
+    def __init__(self, *, rest_url: str, rest_token: str) -> None:
+        parsed = urllib.parse.urlsplit(rest_url.strip().rstrip("/"))
+        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+            raise ValueError("Upstash REST URL must be a valid http(s) URL")
+        self._scheme = parsed.scheme
+        self._host = parsed.hostname or ""
+        self._port = parsed.port or (443 if self._scheme == "https" else 80)
+        self._path = parsed.path or "/"
+        if parsed.query:
+            self._path = f"{self._path}?{parsed.query}"
+        self._headers = {
+            "Authorization": f"Bearer {rest_token}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "Connection": "keep-alive",
+        }
+        self._ssl_ctx = (
+            ssl.create_default_context() if self._scheme == "https" else None
+        )
+        self._lock = threading.Lock()
+        self._conn: http.client.HTTPConnection | None = None
+
+    def _new_conn(self, timeout_s: float) -> http.client.HTTPConnection:
+        if self._scheme == "https":
+            return http.client.HTTPSConnection(
+                self._host,
+                self._port,
+                timeout=timeout_s,
+                context=self._ssl_ctx,
+            )
+        return http.client.HTTPConnection(
+            self._host,
+            self._port,
+            timeout=timeout_s,
+        )
+
+    def _close_conn_locked(self) -> None:
+        if self._conn is not None:
+            with contextlib.suppress(Exception):
+                self._conn.close()
+            self._conn = None
+
+    def post_command(self, command: list[Any], *, timeout_s: float) -> Any:
+        body = json.dumps(command, separators=(",", ":")).encode("utf-8")
+        with self._lock:
+            for attempt in range(2):
+                reused = self._conn is not None
+                if self._conn is None:
+                    self._conn = self._new_conn(timeout_s)
+                else:
+                    self._conn.timeout = timeout_s
+                    if self._conn.sock is not None:
+                        self._conn.sock.settimeout(timeout_s)
+                try:
+                    self._conn.request(
+                        "POST", self._path, body=body, headers=self._headers
+                    )
+                    resp = self._conn.getresponse()
+                    status = int(resp.status)
+                    raw = resp.read()
+                    if resp.will_close:
+                        self._close_conn_locked()
+                    break
+                except (
+                    http.client.RemoteDisconnected,
+                    BrokenPipeError,
+                    ConnectionResetError,
+                ):
+                    self._close_conn_locked()
+                    if reused and attempt == 0:
+                        continue
+                    raise
+                except Exception:
+                    self._close_conn_locked()
+                    raise
+
+        if status < 200 or status >= 300:
+            raise urllib.error.HTTPError(
+                "https://redacted.upstash.invalid",
+                status,
+                f"HTTP {status}",
+                http.client.HTTPMessage(),
+                None,
+            )
+        parsed = json.loads(raw.decode("utf-8"))
+        if not isinstance(parsed, Mapping):
+            raise ValueError("Unexpected Upstash REST response format")
+        if parsed.get("error"):
+            raise RuntimeError(f"Upstash REST command error: {parsed['error']}")
+        return parsed.get("result")
+
+    def close(self) -> None:
+        with self._lock:
+            self._close_conn_locked()
+
+
 class UpstashRedisCacheBackend:
     """Zero-dependency Upstash Redis REST backend with strict GET timeouts and async SETs."""
 
@@ -920,7 +1022,7 @@ class UpstashRedisCacheBackend:
         rest_url: str,
         rest_token: str,
         read_timeout_s: float = DEFAULT_REDIS_TIMEOUT_MS / 1000.0,
-        write_timeout_s: float = 2.0,
+        write_timeout_s: float = 4.0,
         ttl_seconds: int = DEFAULT_CACHE_TTL_SECONDS,
         max_bucket_entries: int = DEFAULT_BUCKET_MAX_ENTRIES,
         async_writes: bool = True,
@@ -941,6 +1043,12 @@ class UpstashRedisCacheBackend:
         self._ttl_seconds = int(ttl_seconds)
         self._max_bucket_entries = int(max_bucket_entries)
         self._async_writes = async_writes
+        self._read_client = _KeepAliveJsonClient(
+            rest_url=cleaned_url, rest_token=cleaned_token
+        )
+        self._write_client = _KeepAliveJsonClient(
+            rest_url=cleaned_url, rest_token=cleaned_token
+        )
 
         self._state_lock = threading.Lock()
         self._seen_buckets: OrderedDict[str, None] = OrderedDict()
@@ -949,6 +1057,26 @@ class UpstashRedisCacheBackend:
         )
         self._worker: threading.Thread | None = None
         self._closed = False
+
+    def warmup(self, timeout_s: float = 2.0) -> bool:
+        """Pre-establish TLS keep-alive connection during worker prewarm."""
+        t0 = time.perf_counter()
+        try:
+            res = self._read_client.post_command(["PING"], timeout_s=timeout_s)
+            elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+            logger.info(
+                "Upstash semantic cache warmup PING ok (result=%s, ms=%.1f)",
+                res,
+                elapsed_ms,
+            )
+            return True
+        except Exception as exc:
+            logger.warning(
+                "Upstash semantic cache warmup PING failed (err=%s, status=%s)",
+                type(exc).__name__,
+                getattr(exc, "code", None),
+            )
+            return False
 
     def _mark_bucket_seen(self, bucket_key: str) -> None:
         with self._state_lock:
@@ -961,29 +1089,15 @@ class UpstashRedisCacheBackend:
         with self._state_lock:
             return bucket_key in self._seen_buckets
 
-    def _post_command(self, command: list[Any], *, timeout_s: float) -> Any:
-        body = json.dumps(command, separators=(",", ":")).encode("utf-8")
-        req = urllib.request.Request(
-            self._rest_url,
-            data=body,
-            method="POST",
-            headers={
-                "Authorization": f"Bearer {self._rest_token}",
-                "Content-Type": "application/json",
-                "Accept": "application/json",
-            },
-        )
-        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
-            status = int(getattr(resp, "status", 200))
-            if status < 200 or status >= 300:
-                raise RuntimeError(f"Upstash REST returned HTTP {status}")
-            raw = resp.read()
-        parsed = json.loads(raw.decode("utf-8"))
-        if not isinstance(parsed, Mapping):
-            raise ValueError("Unexpected Upstash REST response format")
-        if parsed.get("error"):
-            raise RuntimeError(f"Upstash REST command error: {parsed['error']}")
-        return parsed.get("result")
+    def _post_command(
+        self,
+        command: list[Any],
+        *,
+        timeout_s: float,
+        client: _KeepAliveJsonClient | None = None,
+    ) -> Any:
+        target = client or self._read_client
+        return target.post_command(command, timeout_s=timeout_s)
 
     def _ensure_worker(self) -> None:
         with self._state_lock:
@@ -1004,12 +1118,17 @@ class UpstashRedisCacheBackend:
                 raw_existing = self._post_command(
                     ["GET", task.bucket_key],
                     timeout_s=self._write_timeout_s,
+                    client=self._write_client,
                 )
                 if isinstance(raw_existing, str) and raw_existing:
                     remote_entries = _deserialize_bucket(raw_existing)
                 self._mark_bucket_seen(task.bucket_key)
-            except Exception:
-                logger.debug("Upstash background GET before SET skipped", exc_info=True)
+            except Exception as exc:
+                logger.warning(
+                    "Upstash background GET before SET skipped (err=%s, status=%s)",
+                    type(exc).__name__,
+                    getattr(exc, "code", None),
+                )
 
         merged = _merge_bucket_entries(
             remote_entries,
@@ -1022,8 +1141,14 @@ class UpstashRedisCacheBackend:
         self._post_command(
             ["SET", task.bucket_key, payload, "EX", ttl],
             timeout_s=self._write_timeout_s,
+            client=self._write_client,
         )
         self._mark_bucket_seen(task.bucket_key)
+        logger.info(
+            "Persisted semantic cache bucket to Upstash (entries=%d, payload_bytes=%d)",
+            len(merged),
+            len(payload),
+        )
 
     def _write_loop(self) -> None:
         while True:
@@ -1033,10 +1158,11 @@ class UpstashRedisCacheBackend:
                     return
                 try:
                     self._execute_write(item)
-                except Exception:
-                    logger.debug(
-                        "Upstash semantic cache SET failed (fail-open)",
-                        exc_info=True,
+                except Exception as exc:
+                    logger.warning(
+                        "Upstash semantic cache SET failed (err=%s, status=%s)",
+                        type(exc).__name__,
+                        getattr(exc, "code", None),
                     )
             finally:
                 self._write_queue.task_done()
@@ -1047,15 +1173,17 @@ class UpstashRedisCacheBackend:
             result = self._post_command(
                 ["GET", bucket_key],
                 timeout_s=self._read_timeout_s,
+                client=self._read_client,
             )
             self._mark_bucket_seen(bucket_key)
             if not isinstance(result, str) or not result:
                 return []
             return _deserialize_bucket(result)
-        except Exception:
-            logger.debug(
-                "Upstash semantic cache GET degraded to miss (fail-open)",
-                exc_info=True,
+        except Exception as exc:
+            logger.warning(
+                "Upstash semantic cache GET degraded to miss (err=%s, status=%s)",
+                type(exc).__name__,
+                getattr(exc, "code", None),
             )
             return []
 
@@ -1081,10 +1209,11 @@ class UpstashRedisCacheBackend:
         if not self._async_writes:
             try:
                 self._execute_write(task)
-            except Exception:
-                logger.debug(
-                    "Upstash semantic cache SET failed (fail-open)",
-                    exc_info=True,
+            except Exception as exc:
+                logger.warning(
+                    "Upstash semantic cache SET failed (err=%s, status=%s)",
+                    type(exc).__name__,
+                    getattr(exc, "code", None),
                 )
             return
 
@@ -1092,7 +1221,7 @@ class UpstashRedisCacheBackend:
         try:
             self._write_queue.put_nowait(task)
         except queue.Full:
-            logger.debug("Upstash semantic cache write queue full; dropping write")
+            logger.warning("Upstash semantic cache write queue full; dropping write")
 
     def flush(self, timeout_s: float = 2.0) -> bool:
         """Wait up to timeout_s for queued background writes to finish."""
@@ -1117,6 +1246,8 @@ class UpstashRedisCacheBackend:
             with contextlib.suppress(queue.Full):
                 self._write_queue.put_nowait(None)
             worker.join(timeout=0.5)
+        self._read_client.close()
+        self._write_client.close()
 
 
 class LocalFileCacheBackend:
@@ -1263,14 +1394,19 @@ def create_cache_backend_from_settings(
     url = settings.UPSTASH_REDIS_REST_URL
     token = settings.UPSTASH_REDIS_REST_TOKEN
     if url and token:
-        return UpstashRedisCacheBackend(
-            rest_url=url,
-            rest_token=token,
-            read_timeout_s=settings.SEMANTIC_CACHE_REDIS_TIMEOUT_MS / 1000.0,
-            ttl_seconds=settings.SEMANTIC_CACHE_TTL_SECONDS,
-            max_bucket_entries=DEFAULT_BUCKET_MAX_ENTRIES,
-        )
-    if url or token:
+        try:
+            return UpstashRedisCacheBackend(
+                rest_url=url,
+                rest_token=token,
+                read_timeout_s=settings.SEMANTIC_CACHE_REDIS_TIMEOUT_MS / 1000.0,
+                ttl_seconds=settings.SEMANTIC_CACHE_TTL_SECONDS,
+                max_bucket_entries=DEFAULT_BUCKET_MAX_ENTRIES,
+            )
+        except ValueError:
+            logger.warning(
+                "Invalid UPSTASH_REDIS_REST_URL format; falling back from Redis semantic cache"
+            )
+    elif url or token:
         logger.warning(
             "Only one Upstash Redis env var is configured; falling back from Redis semantic cache"
         )

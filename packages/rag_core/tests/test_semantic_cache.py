@@ -366,14 +366,21 @@ class _FakeUpstashServer:
         parent = self
 
         class _Handler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def _send_json(self, status: int, body: bytes) -> None:
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
             def do_POST(self) -> None:
                 length = int(self.headers.get("Content-Length", "0"))
                 raw_body = self.rfile.read(length)
                 auth = self.headers.get("Authorization", "")
                 if auth != "Bearer test-upstash-token":
-                    self.send_response(401)
-                    self.end_headers()
-                    self.wfile.write(b'{"error":"unauthorized"}')
+                    self._send_json(401, b'{"error":"unauthorized"}')
                     return
 
                 cmd = json.loads(raw_body.decode("utf-8"))
@@ -385,12 +392,12 @@ class _FakeUpstashServer:
                     set_delay = parent.set_delay_s
 
                 if forced is not None:
-                    self.send_response(forced)
-                    self.end_headers()
-                    self.wfile.write(b'{"error":"injected failure"}')
+                    self._send_json(forced, b'{"error":"injected failure"}')
                     return
 
-                if op == "GET":
+                if op == "PING":
+                    resp = {"result": "PONG"}
+                elif op == "GET":
                     if get_delay > 0:
                         time.sleep(get_delay)
                     key = str(cmd[1])
@@ -409,17 +416,11 @@ class _FakeUpstashServer:
                         parent.store[key] = (val, ex_ttl)
                     resp = {"result": "OK"}
                 else:
-                    self.send_response(400)
-                    self.end_headers()
-                    self.wfile.write(b'{"error":"unsupported command"}')
+                    self._send_json(400, b'{"error":"unsupported command"}')
                     return
 
                 payload = json.dumps(resp).encode("utf-8")
-                self.send_response(200)
-                self.send_header("Content-Type", "application/json")
-                self.send_header("Content-Length", str(len(payload)))
-                self.end_headers()
-                self.wfile.write(payload)
+                self._send_json(200, payload)
 
             def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
                 _ = (format, args)
@@ -460,6 +461,7 @@ def test_cross_instance_upstash_cache_hit_and_hard_negative_rejection() -> None:
             rest_token="test-upstash-token",
             read_timeout_s=0.25,
         )
+        assert backend_a.warmup(timeout_s=1.0) is True
         cache_a = SemanticAudioCache(
             embedder=embedder,
             kb_hash=kb_hash,

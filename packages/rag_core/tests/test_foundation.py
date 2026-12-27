@@ -151,7 +151,7 @@ def test_settings_loads_valid_env_with_defaults(
     assert settings.SEMANTIC_CACHE_MAX_ENTRIES == 128
     assert settings.SEMANTIC_CACHE_MAX_BYTES == 16 * 1024 * 1024
     assert settings.SEMANTIC_CACHE_LOCAL_PATH is None
-    assert settings.SEMANTIC_CACHE_REDIS_TIMEOUT_MS == 250
+    assert settings.SEMANTIC_CACHE_REDIS_TIMEOUT_MS == 750
     assert settings.SEMANTIC_CACHE_TTL_SECONDS == 604_800
     assert settings.UPSTASH_REDIS_REST_URL is None
     assert settings.UPSTASH_REDIS_REST_TOKEN is None

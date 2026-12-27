@@ -1025,11 +1025,18 @@ def test_prewarm_wires_upstash_backend_from_env_and_falls_back_when_unset(
 
     monkeypatch.setenv("UPSTASH_REDIS_REST_URL", "https://redis.example.upstash.io")
     monkeypatch.setenv("UPSTASH_REDIS_REST_TOKEN", "upstash-secret-token")
+    warmup_calls: list[float] = []
+    monkeypatch.setattr(
+        UpstashRedisCacheBackend,
+        "warmup",
+        lambda _self, timeout_s=2.0: warmup_calls.append(timeout_s) or True,
+    )
     proc_redis = _Proc()
     agent_module.prewarm(proc_redis)  # type: ignore[arg-type]
     cache_redis = proc_redis.userdata["semantic_cache"]
     assert isinstance(cache_redis, SemanticAudioCache)
     assert isinstance(cache_redis.backend, UpstashRedisCacheBackend)
+    assert warmup_calls == [2.0]
     cache_redis.close()
 
 

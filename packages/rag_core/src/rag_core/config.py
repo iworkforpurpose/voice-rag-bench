@@ -38,7 +38,7 @@ class Settings(BaseSettings):
     SEMANTIC_CACHE_MAX_ENTRIES: int = Field(default=128, gt=0)
     SEMANTIC_CACHE_MAX_BYTES: int = Field(default=16 * 1024 * 1024, gt=0)
     SEMANTIC_CACHE_LOCAL_PATH: Path | None = None
-    SEMANTIC_CACHE_REDIS_TIMEOUT_MS: int = Field(default=250, gt=0)
+    SEMANTIC_CACHE_REDIS_TIMEOUT_MS: int = Field(default=750, gt=0)
     SEMANTIC_CACHE_TTL_SECONDS: int = Field(default=604_800, gt=0)
     UPSTASH_REDIS_REST_URL: str | None = None
     UPSTASH_REDIS_REST_TOKEN: str | None = None
