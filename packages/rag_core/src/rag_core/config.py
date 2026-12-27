@@ -1,7 +1,7 @@
 """Typed configuration validated via pydantic-settings."""
 
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -65,8 +65,6 @@ class Settings(BaseSettings):
 
     @field_validator(
         "ELEVEN_VOICE_ID",
-        "UPSTASH_REDIS_REST_URL",
-        "UPSTASH_REDIS_REST_TOKEN",
         mode="before",
     )
     @classmethod
@@ -76,6 +74,29 @@ class Settings(BaseSettings):
         if not isinstance(value, str):
             raise ValueError("Optional configuration value must be a string or None.")
         stripped = value.strip()
+        return stripped or None
+
+    @field_validator(
+        "UPSTASH_REDIS_REST_URL",
+        "UPSTASH_REDIS_REST_TOKEN",
+        mode="before",
+    )
+    @classmethod
+    def _normalize_secret_env(cls, value: object, info: Any) -> str | None:
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            raise ValueError("Optional configuration value must be a string or None.")
+        stripped = value.strip()
+        field_name = getattr(info, "field_name", "")
+        if field_name and stripped.startswith(f"{field_name}="):
+            stripped = stripped[len(field_name) + 1 :].strip()
+        if (
+            len(stripped) >= 2
+            and stripped[0] == stripped[-1]
+            and stripped[0] in ('"', "'")
+        ):
+            stripped = stripped[1:-1].strip()
         return stripped or None
 
     @field_validator("SEMANTIC_CACHE_LOCAL_PATH", mode="before")

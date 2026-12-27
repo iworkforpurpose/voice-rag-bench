@@ -208,6 +208,15 @@ def test_settings_allows_optional_and_numeric_overrides(
     assert settings.UPSTASH_REDIS_REST_URL == "https://redis.example.upstash.io/"
     assert settings.UPSTASH_REDIS_REST_TOKEN == "token_123"
     assert settings.AGENT_NAME == "custom-voice-agent"
+
+    # Quoted / KEY=VALUE secret strings are sanitized without corrupting valid values.
+    monkeypatch.setenv(
+        "UPSTASH_REDIS_REST_URL", 'UPSTASH_REDIS_REST_URL="https://quoted.upstash.io"'
+    )
+    monkeypatch.setenv("UPSTASH_REDIS_REST_TOKEN", "  'quoted_tok'  ")
+    quoted_settings = Settings(_env_file=None)
+    assert quoted_settings.UPSTASH_REDIS_REST_URL == "https://quoted.upstash.io"
+    assert quoted_settings.UPSTASH_REDIS_REST_TOKEN == "quoted_tok"
     assert settings.RAG_MODE == "tool_call"
     pack_path = settings.KNOWLEDGE_PACK_PATH
     assert pack_path == Path("data/packs/custom_pack")

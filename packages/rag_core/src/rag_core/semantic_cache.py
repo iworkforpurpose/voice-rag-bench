@@ -918,7 +918,12 @@ class _KeepAliveJsonClient:
     """Thread-safe persistent HTTP(S) client for Upstash REST commands."""
 
     def __init__(self, *, rest_url: str, rest_token: str) -> None:
-        parsed = urllib.parse.urlsplit(rest_url.strip().rstrip("/"))
+        cleaned = rest_url.strip().rstrip("/")
+        if len(cleaned) >= 2 and cleaned[0] == cleaned[-1] and cleaned[0] in ('"', "'"):
+            cleaned = cleaned[1:-1].strip().rstrip("/")
+        if "://" not in cleaned and "." in cleaned and " " not in cleaned:
+            cleaned = f"https://{cleaned}"
+        parsed = urllib.parse.urlsplit(cleaned)
         if parsed.scheme not in ("http", "https") or not parsed.netloc:
             raise ValueError("Upstash REST URL must be a valid http(s) URL")
         self._scheme = parsed.scheme
@@ -1403,8 +1408,12 @@ def create_cache_backend_from_settings(
                 max_bucket_entries=DEFAULT_BUCKET_MAX_ENTRIES,
             )
         except ValueError:
+            parsed = urllib.parse.urlsplit(url.strip().strip("\"'"))
             logger.warning(
-                "Invalid UPSTASH_REDIS_REST_URL format; falling back from Redis semantic cache"
+                "Invalid UPSTASH_REDIS_REST_URL format (scheme=%r, has_netloc=%s, len=%d); falling back from Redis semantic cache",
+                parsed.scheme,
+                bool(parsed.netloc),
+                len(url),
             )
     elif url or token:
         logger.warning(
