@@ -64,3 +64,4 @@ class TurnTelemetry(BaseModel):
     e2e_ms: float = Field(ge=0.0)
     estimated_cost_usd: float = Field(ge=0.0)
     provider_stack: dict[str, str]
+    cache_hit: bool = False

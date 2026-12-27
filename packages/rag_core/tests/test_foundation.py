@@ -68,6 +68,10 @@ def _clear_settings_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "MAX_SESSION_SECONDS",
         "USER_AWAY_TIMEOUT_SECONDS",
         "AWAY_SHUTDOWN_GRACE_SECONDS",
+        "ENABLE_SEMANTIC_CACHE",
+        "SEMANTIC_CACHE_SIMILARITY_THRESHOLD",
+        "SEMANTIC_CACHE_MAX_ENTRIES",
+        "SEMANTIC_CACHE_MAX_BYTES",
         "AGENT_NAME",
         "RAG_MODE",
     ]
@@ -137,6 +141,10 @@ def test_settings_loads_valid_env_with_defaults(
     assert settings.MAX_SESSION_SECONDS == 180
     assert settings.USER_AWAY_TIMEOUT_SECONDS == 35.0
     assert settings.AWAY_SHUTDOWN_GRACE_SECONDS == 15.0
+    assert settings.ENABLE_SEMANTIC_CACHE is True
+    assert settings.SEMANTIC_CACHE_SIMILARITY_THRESHOLD == 0.92
+    assert settings.SEMANTIC_CACHE_MAX_ENTRIES == 128
+    assert settings.SEMANTIC_CACHE_MAX_BYTES == 16 * 1024 * 1024
     assert settings.AGENT_NAME == "voice-rag-agent"
     assert not hasattr(settings, "TAVUS_API_KEY")
     assert not hasattr(settings, "TAVUS_REPLICA_ID")
@@ -156,6 +164,10 @@ def test_settings_allows_optional_and_numeric_overrides(
     monkeypatch.setenv("MAX_SESSION_SECONDS", "240")
     monkeypatch.setenv("USER_AWAY_TIMEOUT_SECONDS", "45.5")
     monkeypatch.setenv("AWAY_SHUTDOWN_GRACE_SECONDS", "20.0")
+    monkeypatch.setenv("ENABLE_SEMANTIC_CACHE", "false")
+    monkeypatch.setenv("SEMANTIC_CACHE_SIMILARITY_THRESHOLD", "0.95")
+    monkeypatch.setenv("SEMANTIC_CACHE_MAX_ENTRIES", "64")
+    monkeypatch.setenv("SEMANTIC_CACHE_MAX_BYTES", "1048576")
     monkeypatch.setenv("AGENT_NAME", "custom-voice-agent")
     monkeypatch.setenv("KNOWLEDGE_PACK_PATH", "data/packs/custom_pack")
     monkeypatch.setenv("RAG_MODE", " tool_call ")
@@ -168,6 +180,10 @@ def test_settings_allows_optional_and_numeric_overrides(
     assert settings.MAX_SESSION_SECONDS == 240
     assert settings.USER_AWAY_TIMEOUT_SECONDS == 45.5
     assert settings.AWAY_SHUTDOWN_GRACE_SECONDS == 20.0
+    assert settings.ENABLE_SEMANTIC_CACHE is False
+    assert settings.SEMANTIC_CACHE_SIMILARITY_THRESHOLD == 0.95
+    assert settings.SEMANTIC_CACHE_MAX_ENTRIES == 64
+    assert settings.SEMANTIC_CACHE_MAX_BYTES == 1048576
     assert settings.AGENT_NAME == "custom-voice-agent"
     assert settings.RAG_MODE == "tool_call"
     pack_path = settings.KNOWLEDGE_PACK_PATH

@@ -157,6 +157,43 @@ class TurnTelemetryTracker:
         self._pending_asr_ms = 0.0
         self._pending_rag_ms = 0.0
 
+    def build_cache_hit_telemetry(
+        self,
+        *,
+        turn_id: str,
+        lookup_ms: float,
+        decode_ttfb_ms: float,
+        eot_ms: float = 0.0,
+    ) -> TurnTelemetry:
+        """Build zero-LLM/zero-TTS TurnTelemetry for a semantic audio cache hit."""
+        audio_secs = self._pending_audio_seconds
+        asr_ms = self._pending_asr_ms
+        self._pending_audio_seconds = 0.0
+        self._pending_asr_ms = 0.0
+        self._pending_rag_ms = 0.0
+
+        had_stt_audio = audio_secs > 0.0
+        allowed_keys = ("stt", "runtime") if had_stt_audio else ("runtime",)
+        hit_provider_stack = {
+            k: v for k, v in self.provider_stack.items() if k in allowed_keys
+        }
+        hit_provider_stack["cache"] = "semantic-audio-cache"
+
+        return build_turn_telemetry(
+            turn_id=turn_id,
+            eot_ms=round(max(0.0, eot_ms), 3),
+            asr_ms=asr_ms,
+            rag_ms=round(max(0.0, lookup_ms), 3),
+            llm_ttft_ms=0.0,
+            tts_ttfb_ms=round(max(0.0, decode_ttfb_ms), 3),
+            audio_seconds=audio_secs,
+            input_tokens=0,
+            output_tokens=0,
+            tts_chars=0,
+            provider_stack=hit_provider_stack,
+            cache_hit=True,
+        )
+
     def _bind_pending_inputs(self, bucket: _TurnAccum) -> None:
         if self._pending_audio_seconds > 0.0:
             bucket.audio_seconds += self._pending_audio_seconds

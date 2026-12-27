@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     MAX_SESSION_SECONDS: int = Field(default=180, gt=0)
     USER_AWAY_TIMEOUT_SECONDS: float = Field(default=35.0, gt=0.0)
     AWAY_SHUTDOWN_GRACE_SECONDS: float = Field(default=15.0, gt=0.0)
+    ENABLE_SEMANTIC_CACHE: bool = True
+    SEMANTIC_CACHE_SIMILARITY_THRESHOLD: float = Field(default=0.92, gt=0.0, le=1.0)
+    SEMANTIC_CACHE_MAX_ENTRIES: int = Field(default=128, gt=0)
+    SEMANTIC_CACHE_MAX_BYTES: int = Field(default=16 * 1024 * 1024, gt=0)
     AGENT_NAME: str = "voice-rag-agent"
 
     @field_validator(

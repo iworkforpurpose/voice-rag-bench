@@ -166,6 +166,7 @@ def build_turn_telemetry(
     tts_chars: int,
     provider_stack: Mapping[str, str],
     pricing: PricingTable = DEFAULT_PRICING,
+    cache_hit: bool = False,
 ) -> TurnTelemetry:
     """Construct a TurnTelemetry record with computed e2e_ms and USD cost."""
     e2e_ms = compute_e2e_ms(
@@ -193,4 +194,5 @@ def build_turn_telemetry(
         e2e_ms=e2e_ms,
         estimated_cost_usd=estimated_cost_usd,
         provider_stack=dict(provider_stack),
+        cache_hit=cache_hit,
     )

@@ -10,7 +10,9 @@ import logging
 import os
 import re
 import textwrap
+import time
 from collections.abc import AsyncIterable, Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
@@ -35,6 +37,7 @@ from livekit.agents import (
     llm,
     room_io,
 )
+from livekit.agents.voice.agent_activity import _SpeechHandleContextVar
 from livekit.plugins import deepgram, elevenlabs, google, noise_cancellation, silero
 from livekit.plugins.elevenlabs.models import is_dialogue_model
 from rag_core.chunker import load_and_chunk_pack
@@ -42,8 +45,16 @@ from rag_core.config import Settings
 from rag_core.guardrails import build_grounded_context, detect_prompt_injection
 from rag_core.models import RetrievalResult
 from rag_core.retriever import FastEmbedder, HybridRetriever
+from rag_core.semantic_cache import (
+    SemanticAudioCache,
+    compute_kb_hash,
+    detect_query_script,
+    is_follow_up_or_short,
+    load_pack_entity_config,
+)
 from rag_core.voice_formatter import sanitize_voice_stream
 
+from audio_codec import audio_frames_from_bytes, encode_audio_frames_opus
 from static_audio import (
     AWAY_CHECKIN_SPEECH,
     ENGLISH_BRIDGE_PHRASES,
@@ -82,91 +93,21 @@ DOMAIN_KEYTERMS: list[str] = [
 ]
 
 PREWARM_ONNX_THREADS = 1
+_MAX_CACHE_FRAMES = 3000
 
 _RATE_LIMIT_ERROR_RE = re.compile(
     r"(?:\b429\b|resource_exhausted|too many requests|rate[_ ]limit)",
     re.IGNORECASE,
 )
 
-_DEVANAGARI_RE = re.compile(r"[\u0900-\u097F]")
-_LATIN_WORD_RE = re.compile(r"[A-Za-z]+")
-_HINGLISH_MARKERS = frozenset(
-    {
-        "aur",
-        "bataiye",
-        "batao",
-        "batayein",
-        "bhi",
-        "chahie",
-        "chahiye",
-        "haan",
-        "hai",
-        "hain",
-        "hoga",
-        "hogi",
-        "honge",
-        "iska",
-        "iske",
-        "iski",
-        "kab",
-        "kahan",
-        "kaisa",
-        "kaise",
-        "kaisi",
-        "karke",
-        "karna",
-        "karne",
-        "karta",
-        "karti",
-        "kaun",
-        "ke",
-        "kharcha",
-        "ki",
-        "kitna",
-        "kitne",
-        "kitni",
-        "ko",
-        "kya",
-        "kyu",
-        "kyun",
-        "kyunki",
-        "lagta",
-        "lagte",
-        "lagti",
-        "liye",
-        "mein",
-        "milega",
-        "milegi",
-        "milenge",
-        "nahi",
-        "nahin",
-        "padhai",
-        "sakta",
-        "sakte",
-        "sakti",
-        "toh",
-        "uska",
-        "uske",
-        "uski",
-        "wala",
-        "wale",
-        "wali",
-        "woh",
-        "yeh",
-    }
-)
+_detect_query_script = detect_query_script
 
 
-def _detect_query_script(query: str) -> Literal["hi", "hinglish", "en"]:
-    """Infer whether a query is Devanagari Hindi, Romanized Hinglish, or English."""
-    if _DEVANAGARI_RE.search(query):
-        return "hi"
-    latin_words = {
-        tok.lower() for tok in _LATIN_WORD_RE.findall(query) if not tok.isupper()
-    }
-    if latin_words & _HINGLISH_MARKERS:
-        return "hinglish"
-    return "en"
+@dataclass(frozen=True)
+class _PendingCacheCapture:
+    query: str
+    result: RetrievalResult
+    verified_refusal: bool
 
 
 def _load_env_files() -> None:
@@ -333,6 +274,11 @@ class VoiceRagAgent(Agent):
         on_rag_complete: Callable[[RetrievalResult], None] | None = None,
         rag_mode: Literal["pre_turn", "tool_call"] = "pre_turn",
         filler_phrase: str | None = None,
+        semantic_cache: SemanticAudioCache | None = None,
+        voice_id: str = elevenlabs.DEFAULT_VOICE_ID,
+        tts_model: str = "eleven_v4_turbo",
+        telemetry_tracker: TurnTelemetryTracker | None = None,
+        on_background_task: Callable[[asyncio.Task[Any]], None] | None = None,
     ) -> None:
         tools = (
             [function_tool(self.search_knowledge_base)]
@@ -348,9 +294,24 @@ class VoiceRagAgent(Agent):
         self._on_rag_complete = on_rag_complete
         self._rag_mode: Literal["pre_turn", "tool_call"] = rag_mode
         self._filler_phrase = filler_phrase
+        self._semantic_cache = semantic_cache
+        self._voice_id = voice_id
+        self._tts_model = tts_model
+        self._telemetry_tracker = telemetry_tracker
+        self._on_background_task = on_background_task
         self._bridge_indices: dict[Literal["hi", "hinglish", "en"], int] = {}
         self._prepared_user_msg_ids: set[str] = set()
         self._blocked_user_msg_ids: set[str] = set()
+        self._served_cache_ids: set[str] = set()
+        self._pending_capture: _PendingCacheCapture | None = None
+        self._active_user_query: str = ""
+        self._local_tasks: set[asyncio.Task[Any]] = set()
+
+    def _track_local_task(self, task: asyncio.Task[Any]) -> None:
+        self._local_tasks.add(task)
+        task.add_done_callback(self._local_tasks.discard)
+        if self._on_background_task is not None:
+            self._on_background_task(task)
 
     def _select_bridge_phrase(self, query: str) -> str:
         if self._filler_phrase is not None:
@@ -379,6 +340,18 @@ class VoiceRagAgent(Agent):
         except Exception:
             logger.debug("Skipping retrieval bridge speech", exc_info=True)
 
+    async def _publish_citations(self, result: RetrievalResult) -> None:
+        citations_payload = json.dumps(
+            {
+                "query": result.query,
+                "low_confidence": result.low_confidence,
+                "include_archived": result.include_archived,
+                "latency_ms": result.latency_ms,
+                "citations": [c.model_dump(mode="json") for c in result.citations],
+            }
+        )
+        await publish_data_json(self._room, CITATIONS_TOPIC, citations_payload)
+
     async def _run_retrieval_and_publish(
         self,
         query: str,
@@ -394,17 +367,190 @@ class VoiceRagAgent(Agent):
         if self._on_rag_complete is not None:
             self._on_rag_complete(result)
 
-        citations_payload = json.dumps(
-            {
-                "query": result.query,
-                "low_confidence": result.low_confidence,
-                "include_archived": result.include_archived,
-                "latency_ms": result.latency_ms,
-                "citations": [c.model_dump(mode="json") for c in result.citations],
-            }
-        )
-        await publish_data_json(self._room, CITATIONS_TOPIC, citations_payload)
+        await self._publish_citations(result)
         return result
+
+    async def try_serve_cached_turn(
+        self,
+        user_text: str,
+        *,
+        session: Any = None,
+        add_user_to_chat_ctx: bool = False,
+        user_message: llm.ChatMessage | None = None,
+        turn_ctx: llm.ChatContext | None = None,
+    ) -> bool:
+        """Serve a verified semantic cache hit, bypassing Gemini LLM and ElevenLabs TTS."""
+        if self._semantic_cache is None:
+            return False
+
+        query = user_text.strip()
+        if not query or detect_prompt_injection(query):
+            return False
+
+        hit = await asyncio.to_thread(
+            self._semantic_cache.lookup,
+            query,
+            voice_id=self._voice_id,
+            tts_model=self._tts_model,
+            exclude_ids=self._served_cache_ids,
+        )
+        if hit is None:
+            return False
+
+        self._served_cache_ids.add(hit.entry.cache_id)
+        self._pending_capture = None
+
+        cached_result = RetrievalResult(
+            query=query,
+            chunks=[],
+            citations=list(hit.entry.citations),
+            latency_ms=hit.latency_ms,
+            low_confidence=hit.entry.low_confidence,
+            include_archived=hit.entry.include_archived,
+        )
+        await self._publish_citations(cached_result)
+
+        active_session = (
+            session
+            if session is not None
+            else (
+                self._activity.session
+                if getattr(self, "_activity", None) is not None
+                else None
+            )
+        )
+        if active_session is None:
+            return False
+
+        if (
+            add_user_to_chat_ctx
+            and getattr(self, "_activity", None) is not None
+            and hasattr(self._activity, "update_chat_ctx")
+        ):
+            ctx_copy = turn_ctx if turn_ctx is not None else self.chat_ctx.copy()
+            msg = user_message or llm.ChatMessage(role="user", content=[query])
+            ctx_copy.insert(msg)
+            await self.update_chat_ctx(ctx_copy)
+
+        telemetry_emitted = False
+        t_say_start = time.perf_counter()
+        hit_turn_id = f"cache-{hit.entry.cache_id}"
+
+        async def _emit_hit_telemetry(decode_ms: float) -> None:
+            nonlocal telemetry_emitted
+            if telemetry_emitted or self._telemetry_tracker is None:
+                return
+            telemetry_emitted = True
+            telemetry = self._telemetry_tracker.build_cache_hit_telemetry(
+                turn_id=hit_turn_id,
+                lookup_ms=hit.latency_ms,
+                decode_ttfb_ms=decode_ms,
+            )
+            await publish_turn_telemetry(self._room, telemetry)
+
+        def _on_first_frame(decode_ms: float) -> None:
+            task = asyncio.create_task(_emit_hit_telemetry(decode_ms))
+            self._track_local_task(task)
+
+        audio_iter = audio_frames_from_bytes(
+            hit.entry.audio_bytes,
+            mime_type=hit.entry.audio_mime,
+            on_first_frame_ms=_on_first_frame,
+        )
+        say_handle = active_session.say(
+            hit.entry.answer_text,
+            audio=audio_iter,
+            allow_interruptions=True,
+            add_to_chat_ctx=True,
+        )
+        speech_id = getattr(say_handle, "id", None)
+        if self._telemetry_tracker is not None and speech_id:
+            self._telemetry_tracker.ignore_speech(speech_id)
+
+        if hasattr(say_handle, "add_done_callback"):
+
+            def _on_cached_say_done(_handle: Any) -> None:
+                if not telemetry_emitted:
+                    fallback_ms = round(
+                        max(0.0, (time.perf_counter() - t_say_start) * 1000.0), 3
+                    )
+                    self._track_local_task(
+                        asyncio.create_task(_emit_hit_telemetry(fallback_ms))
+                    )
+
+            say_handle.add_done_callback(_on_cached_say_done)
+        elif not telemetry_emitted:
+            fallback_ms = round(
+                max(0.0, (time.perf_counter() - t_say_start) * 1000.0), 3
+            )
+            await _emit_hit_telemetry(fallback_ms)
+
+        logger.info(
+            "Served semantic cache hit (id=%s, tier=%s, sim=%.4f, lookup_ms=%.2f)",
+            hit.entry.cache_id,
+            hit.tier,
+            hit.similarity,
+            hit.latency_ms,
+        )
+        return True
+
+    def _record_cache_candidate(
+        self,
+        *,
+        query: str,
+        result: RetrievalResult,
+    ) -> None:
+        if (
+            self._semantic_cache is None
+            or detect_prompt_injection(query)
+            or is_follow_up_or_short(query)
+        ):
+            self._pending_capture = None
+            return
+        self._pending_capture = _PendingCacheCapture(
+            query=query,
+            result=result,
+            verified_refusal=result.low_confidence,
+        )
+
+    async def _store_captured_audio(
+        self,
+        capture: _PendingCacheCapture,
+        answer_text: str,
+        frames: list[rtc.AudioFrame],
+    ) -> None:
+        if self._semantic_cache is None or not frames or not answer_text.strip():
+            return
+        try:
+            audio_bytes, duration_s = await asyncio.to_thread(
+                encode_audio_frames_opus, frames
+            )
+            if not audio_bytes:
+                return
+            entry = await asyncio.to_thread(
+                self._semantic_cache.put,
+                query=capture.query,
+                voice_id=self._voice_id,
+                tts_model=self._tts_model,
+                answer_text=answer_text.strip(),
+                citations=capture.result.citations,
+                low_confidence=capture.result.low_confidence,
+                include_archived=capture.result.include_archived,
+                audio_bytes=audio_bytes,
+                audio_mime="audio/ogg",
+                audio_duration_s=duration_s,
+                verified_refusal=capture.verified_refusal,
+            )
+            if entry is not None:
+                self._served_cache_ids.add(entry.cache_id)
+                logger.info(
+                    "Stored semantic cache entry (id=%s, bytes=%d, dur=%.2fs)",
+                    entry.cache_id,
+                    len(audio_bytes),
+                    duration_s,
+                )
+        except Exception:
+            logger.debug("Failed to encode/store semantic cache entry", exc_info=True)
 
     @staticmethod
     def _insert_system_context(
@@ -460,6 +606,7 @@ class VoiceRagAgent(Agent):
         if detect_prompt_injection(user_text):
             logger.warning("Blocked prompt-injection attempt at input boundary")
             self._blocked_user_msg_ids.add(user_message.id)
+            self._pending_capture = None
             self._insert_system_context(
                 chat_ctx,
                 user_message,
@@ -474,14 +621,17 @@ class VoiceRagAgent(Agent):
             )
             return
 
+        self._active_user_query = user_text
         if self._rag_mode != "pre_turn":
             return
 
         try:
             result = await self._run_retrieval_and_publish(user_text)
             context_block = build_grounded_context(result)
+            self._record_cache_candidate(query=user_text, result=result)
         except Exception:
             logger.exception("Pre-turn hybrid retrieval failed")
+            self._pending_capture = None
             context_block = (
                 "RETRIEVAL_ERROR: The knowledge base search failed temporarily. "
                 "Apologize briefly in one sentence and ask the caller to repeat "
@@ -500,7 +650,21 @@ class VoiceRagAgent(Agent):
         turn_ctx: llm.ChatContext,
         new_message: llm.ChatMessage,
     ) -> None:
-        """Enforce input-boundary prompt-injection checks and pre-turn speculative RAG."""
+        """Enforce input-boundary prompt-injection checks, semantic cache hits, and RAG."""
+        user_text = (new_message.text_content or "").strip()
+        if (
+            user_text
+            and not detect_prompt_injection(user_text)
+            and await self.try_serve_cached_turn(
+                user_text,
+                add_user_to_chat_ctx=True,
+                user_message=new_message,
+                turn_ctx=turn_ctx,
+            )
+        ):
+            self._prepared_user_msg_ids.add(new_message.id)
+            raise llm.StopResponse()
+
         await self._prepare_turn_context(
             turn_ctx,
             new_message,
@@ -518,6 +682,18 @@ class VoiceRagAgent(Agent):
         last_item = chat_ctx.items[-1] if chat_ctx.items else None
         if isinstance(last_item, llm.ChatMessage) and last_item.role == "user":
             if last_item.id not in self._prepared_user_msg_ids:
+                user_text = (last_item.text_content or "").strip()
+                if (
+                    user_text
+                    and not detect_prompt_injection(user_text)
+                    and await self.try_serve_cached_turn(
+                        user_text,
+                        add_user_to_chat_ctx=False,
+                    )
+                ):
+                    self._prepared_user_msg_ids.add(last_item.id)
+                    return
+
                 await self._prepare_turn_context(
                     chat_ctx,
                     last_item,
@@ -547,8 +723,77 @@ class VoiceRagAgent(Agent):
         text: AsyncIterable[str],
         model_settings: ModelSettings,
     ) -> AsyncIterable[rtc.AudioFrame]:
-        """Strip Markdown, tables, and bare URLs on the fly before TTS synthesis."""
-        return Agent.default.tts_node(self, sanitize_voice_stream(text), model_settings)
+        """Strip Markdown/URLs before TTS and tee clean audio for semantic caching."""
+        capture = self._pending_capture
+        self._pending_capture = None
+        if self._semantic_cache is None or capture is None:
+            return Agent.default.tts_node(
+                self, sanitize_voice_stream(text), model_settings
+            )
+
+        spoken_parts: list[str] = []
+        captured_frames: list[rtc.AudioFrame] = []
+        speech_handle = _SpeechHandleContextVar.get(None)
+        if speech_handle is None and getattr(self, "_activity", None) is not None:
+            speech_handle = getattr(self.session, "current_speech", None)
+
+        async def _recording_text() -> AsyncIterable[str]:
+            async for chunk in sanitize_voice_stream(text):
+                spoken_parts.append(chunk)
+                yield chunk
+
+        async def _tee_audio() -> AsyncIterable[rtc.AudioFrame]:
+            stream_completed = False
+            over_frame_cap = False
+            try:
+                async for frame in Agent.default.tts_node(
+                    self, _recording_text(), model_settings
+                ):
+                    if len(captured_frames) < _MAX_CACHE_FRAMES:
+                        captured_frames.append(frame)
+                    else:
+                        over_frame_cap = True
+                    yield frame
+                stream_completed = True
+            finally:
+                if stream_completed and not over_frame_cap and captured_frames:
+                    answer_text = "".join(spoken_parts).strip()
+                    if speech_handle is not None and hasattr(
+                        speech_handle, "add_done_callback"
+                    ):
+
+                        def _on_done(handle: Any) -> None:
+                            if getattr(handle, "interrupted", False):
+                                captured_frames.clear()
+                                return
+                            try:
+                                exc = handle.exception()
+                            except Exception:
+                                exc = None
+                            if exc is not None:
+                                captured_frames.clear()
+                                return
+                            self._track_local_task(
+                                asyncio.create_task(
+                                    self._store_captured_audio(
+                                        capture, answer_text, captured_frames
+                                    )
+                                )
+                            )
+
+                        speech_handle.add_done_callback(_on_done)
+                    else:
+                        self._track_local_task(
+                            asyncio.create_task(
+                                self._store_captured_audio(
+                                    capture, answer_text, captured_frames
+                                )
+                            )
+                        )
+                else:
+                    captured_frames.clear()
+
+        return _tee_audio()
 
     async def search_knowledge_base(
         self,
@@ -578,8 +823,13 @@ class VoiceRagAgent(Agent):
                 query,
                 include_archived=include_archived,
             )
+            self._record_cache_candidate(
+                query=self._active_user_query or query,
+                result=result,
+            )
         except Exception:
             logger.exception("Hybrid retrieval failed")
+            self._pending_capture = None
             return (
                 "TOOL_ERROR: The knowledge base search failed temporarily. "
                 "Apologize briefly in one sentence and ask the caller to repeat "
@@ -823,12 +1073,26 @@ def prewarm(proc: JobProcess) -> None:
     proc.userdata["settings"] = settings
     proc.userdata["vad"] = silero.VAD.load()
     proc.userdata["retriever"] = retriever
+    if settings.ENABLE_SEMANTIC_CACHE:
+        kb_hash = compute_kb_hash(pack_path)
+        entity_config = load_pack_entity_config(pack_path, chunks)
+        proc.userdata["semantic_cache"] = SemanticAudioCache(
+            embedder=embedder,
+            kb_hash=kb_hash,
+            entity_config=entity_config,
+            similarity_threshold=settings.SEMANTIC_CACHE_SIMILARITY_THRESHOLD,
+            max_entries=settings.SEMANTIC_CACHE_MAX_ENTRIES,
+            max_bytes=settings.SEMANTIC_CACHE_MAX_BYTES,
+        )
+    else:
+        proc.userdata["semantic_cache"] = None
     gc.collect()
     logger.info(
-        "Prewarmed HybridRetriever (%d chunks from %s, onnx_threads=%d) and Silero VAD",
+        "Prewarmed HybridRetriever (%d chunks from %s, onnx_threads=%d, cache=%s) and Silero VAD",
         len(chunks),
         pack_path,
         PREWARM_ONNX_THREADS,
+        settings.ENABLE_SEMANTIC_CACHE,
     )
 
 
@@ -848,6 +1112,7 @@ async def entrypoint(ctx: JobContext) -> None:
     settings: Settings = ctx.proc.userdata["settings"]
     vad = ctx.proc.userdata["vad"]
     retriever: HybridRetriever = ctx.proc.userdata["retriever"]
+    semantic_cache: SemanticAudioCache | None = ctx.proc.userdata.get("semantic_cache")
 
     ctx.log_context_fields = {"room": ctx.room.name}
 
@@ -919,7 +1184,26 @@ async def entrypoint(ctx: JobContext) -> None:
         room=ctx.room,
         on_rag_complete=lambda res: telemetry_tracker.record_rag_ms(res.latency_ms),
         rag_mode=settings.RAG_MODE,
+        semantic_cache=semantic_cache,
+        voice_id=settings.ELEVEN_VOICE_ID or elevenlabs.DEFAULT_VOICE_ID,
+        tts_model=settings.ELEVEN_TTS_MODEL,
+        telemetry_tracker=telemetry_tracker,
+        on_background_task=_track_task,
     )
+
+    async def _on_text_input(
+        sess: AgentSession[Any],
+        ev: room_io.TextInputEvent,
+    ) -> None:
+        async with sess._claim_user_turn():
+            await sess.interrupt()
+            if await agent.try_serve_cached_turn(
+                ev.text,
+                session=sess,
+                add_user_to_chat_ctx=True,
+            ):
+                return
+            sess.generate_reply(user_input=ev.text)
 
     await session.start(
         agent=agent,
@@ -928,6 +1212,7 @@ async def entrypoint(ctx: JobContext) -> None:
             audio_input=room_io.AudioInputOptions(
                 noise_cancellation=noise_cancellation.BVC(),
             ),
+            text_input=room_io.TextInputOptions(text_input_cb=_on_text_input),
         ),
     )
 
