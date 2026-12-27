@@ -1,6 +1,6 @@
 <div align="center">
 
-# voice-rag-bench — Multilingual Voice RAG Engineering Lab Report
+# Multilingual Voice RAG Engineering Lab Report
 
 *Pre-turn hybrid retrieval, streaming TTS/STT ablations, bilingual guardrails, and live WebRTC voice evaluation across LiveKit Agents and Pipecat.*
 
