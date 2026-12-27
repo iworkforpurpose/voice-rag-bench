@@ -1,7 +1,8 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import ts from 'typescript';
 
 const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.js', '.mjs'];
@@ -38,5 +39,25 @@ registerHooks({
     }
 
     return nextResolve(specifier, context);
+  },
+  load(url, context, nextLoad) {
+    if (url.endsWith('.tsx') && !url.includes('/node_modules/') && url.startsWith('file:')) {
+      const filePath = fileURLToPath(url);
+      const source = readFileSync(filePath, 'utf8');
+      const { outputText } = ts.transpileModule(source, {
+        fileName: filePath,
+        compilerOptions: {
+          module: ts.ModuleKind.ESNext,
+          target: ts.ScriptTarget.ES2022,
+          jsx: ts.JsxEmit.ReactJSX,
+        },
+      });
+      return {
+        format: 'module',
+        shortCircuit: true,
+        source: outputText,
+      };
+    }
+    return nextLoad(url, context);
   },
 });

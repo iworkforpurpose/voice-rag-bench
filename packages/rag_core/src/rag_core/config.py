@@ -37,6 +37,11 @@ class Settings(BaseSettings):
     SEMANTIC_CACHE_SIMILARITY_THRESHOLD: float = Field(default=0.92, gt=0.0, le=1.0)
     SEMANTIC_CACHE_MAX_ENTRIES: int = Field(default=128, gt=0)
     SEMANTIC_CACHE_MAX_BYTES: int = Field(default=16 * 1024 * 1024, gt=0)
+    SEMANTIC_CACHE_LOCAL_PATH: Path | None = None
+    SEMANTIC_CACHE_REDIS_TIMEOUT_MS: int = Field(default=250, gt=0)
+    SEMANTIC_CACHE_TTL_SECONDS: int = Field(default=604_800, gt=0)
+    UPSTASH_REDIS_REST_URL: str | None = None
+    UPSTASH_REDIS_REST_TOKEN: str | None = None
     AGENT_NAME: str = "voice-rag-agent"
 
     @field_validator(
@@ -60,6 +65,8 @@ class Settings(BaseSettings):
 
     @field_validator(
         "ELEVEN_VOICE_ID",
+        "UPSTASH_REDIS_REST_URL",
+        "UPSTASH_REDIS_REST_TOKEN",
         mode="before",
     )
     @classmethod
@@ -70,6 +77,19 @@ class Settings(BaseSettings):
             raise ValueError("Optional configuration value must be a string or None.")
         stripped = value.strip()
         return stripped or None
+
+    @field_validator("SEMANTIC_CACHE_LOCAL_PATH", mode="before")
+    @classmethod
+    def _validate_optional_path(cls, value: object) -> Path | None:
+        if value is None:
+            return None
+        if isinstance(value, Path):
+            raw = str(value).strip()
+        elif isinstance(value, str):
+            raw = value.strip()
+        else:
+            raise ValueError("SEMANTIC_CACHE_LOCAL_PATH must be a valid path or None.")
+        return Path(raw) if raw else None
 
     @field_validator("RAG_MODE", "ELEVEN_TEXT_NORMALIZATION", mode="before")
     @classmethod

@@ -1,6 +1,6 @@
 'use client';
 
-import { Activity, DollarSign, Gauge, Radio, Volume2 } from 'lucide-react';
+import { Activity, DollarSign, Gauge, Radio, Volume2, Zap } from 'lucide-react';
 import type { TurnTelemetryPayload } from '@/lib/playground-types';
 import { cn } from '@/lib/shadcn/utils';
 
@@ -100,10 +100,22 @@ export function LatencyWaterfallHud({
         </div>
       ) : (
         <div className="mt-3 space-y-3">
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-muted-foreground font-mono text-[11px]">
-              Turn <code className="text-foreground">{latestTurn.turn_id}</code>
-            </span>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-muted-foreground font-mono text-[11px]">
+                Turn <code className="text-foreground">{latestTurn.turn_id}</code>
+              </span>
+              {latestTurn.cache_hit === true && (
+                <span
+                  data-testid="cache-hit-badge"
+                  className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300"
+                  title="Served pre-encoded Opus audio from SemanticAudioCache with $0 LLM and $0 TTS cost"
+                >
+                  <Zap className="size-2.5" aria-hidden="true" />
+                  <span>Cache Hit ($0 LLM/TTS)</span>
+                </span>
+              )}
+            </div>
             <div className="flex items-baseline gap-2">
               <span className="text-muted-foreground font-mono text-[10px] uppercase">E2E</span>
               <span className="text-primary font-mono text-base font-bold">

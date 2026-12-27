@@ -2,17 +2,23 @@
 
 from __future__ import annotations
 
+import base64
+import contextlib
 import hashlib
 import json
+import logging
+import queue
 import re
+import sqlite3
 import threading
 import time
 import unicodedata
+import urllib.request
 from collections import OrderedDict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import TYPE_CHECKING, Any, Literal, Protocol, cast
 
 import numpy as np
 from numpy.typing import NDArray
@@ -21,7 +27,18 @@ from rag_core.guardrails import detect_prompt_injection
 from rag_core.models import Chunk, Citation
 from rag_core.retriever import Embedder, _l2_normalize_1d
 
+if TYPE_CHECKING:
+    from rag_core.config import Settings
+
+logger = logging.getLogger(__name__)
+
 LangScript = Literal["hi", "hinglish", "en"]
+
+DEFAULT_REDIS_KEY_PREFIX = "vrb:scache:v1"
+DEFAULT_BUCKET_MAX_ENTRIES = 4
+DEFAULT_CACHE_TTL_SECONDS = 604_800
+DEFAULT_REDIS_TIMEOUT_MS = 250
+_WRITE_QUEUE_MAXSIZE = 64
 
 _DEVANAGARI_RE = re.compile(r"[\u0900-\u097F]")
 _LATIN_WORD_RE = re.compile(r"[A-Za-z]+")
@@ -688,6 +705,584 @@ class CacheLookupResult:
 PartitionKey = tuple[str, LangScript, str, str]
 
 
+def canonical_slot_key(slots: QuerySlots) -> str:
+    """Render deterministic canonical representation of entity and numeric slots."""
+    numbers_part = ",".join(sorted(slots.numbers))
+    entities_part = ",".join(sorted(slots.entities))
+    return f"n=[{numbers_part}]|e=[{entities_part}]"
+
+
+def build_slot_bucket_key(
+    *,
+    kb_hash: str,
+    lang_script: LangScript,
+    voice_id: str,
+    tts_model: str,
+    slots: QuerySlots,
+    prefix: str = DEFAULT_REDIS_KEY_PREFIX,
+) -> str:
+    """Build slot-bucketed Redis key hashed over partition and canonical slots."""
+    slot_key = canonical_slot_key(slots)
+    raw = f"{kb_hash}|{lang_script}|{voice_id}|{tts_model}|{slot_key}"
+    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()
+    return f"{prefix}:{digest}"
+
+
+def _deterministic_cache_id(
+    *,
+    kb_hash: str,
+    lang_script: LangScript,
+    voice_id: str,
+    tts_model: str,
+    normalized_query: str,
+) -> str:
+    raw = f"{kb_hash}|{lang_script}|{voice_id}|{tts_model}|{normalized_query}"
+    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()
+    return f"sc-{digest[:20]}"
+
+
+def _encode_embedding_b64(embedding: NDArray[np.float32]) -> str:
+    vec = np.asarray(embedding, dtype="<f4")
+    return base64.b64encode(vec.tobytes()).decode("ascii")
+
+
+def _decode_embedding_b64(raw_b64: str) -> NDArray[np.float32] | None:
+    try:
+        raw = base64.b64decode(raw_b64.encode("ascii"), validate=True)
+    except Exception:
+        return None
+    if not raw or (len(raw) % 4) != 0:
+        return None
+    vec = np.frombuffer(raw, dtype="<f4").astype(np.float32, copy=True)
+    return _l2_normalize_1d(vec)
+
+
+def _serialize_entry(entry: CacheEntry) -> dict[str, Any]:
+    return {
+        "cache_id": entry.cache_id,
+        "query": entry.query,
+        "normalized_query": entry.normalized_query,
+        "kb_hash": entry.kb_hash,
+        "lang_script": entry.lang_script,
+        "voice_id": entry.voice_id,
+        "tts_model": entry.tts_model,
+        "numbers": sorted(entry.numbers),
+        "entities": sorted(entry.entities),
+        "embedding_b64": _encode_embedding_b64(entry.query_embedding),
+        "answer_text": entry.answer_text,
+        "citations": [c.model_dump(mode="json") for c in entry.citations],
+        "low_confidence": entry.low_confidence,
+        "include_archived": entry.include_archived,
+        "audio_b64": base64.b64encode(entry.audio_bytes).decode("ascii"),
+        "audio_mime": entry.audio_mime,
+        "audio_duration_s": entry.audio_duration_s,
+    }
+
+
+def _deserialize_entry(payload: Mapping[str, Any]) -> CacheEntry | None:
+    try:
+        lang_raw = str(payload["lang_script"])
+        if lang_raw not in ("hi", "hinglish", "en"):
+            return None
+        lang_script = cast(LangScript, lang_raw)
+        embedding = _decode_embedding_b64(str(payload["embedding_b64"]))
+        if embedding is None:
+            return None
+        audio_bytes = base64.b64decode(
+            str(payload["audio_b64"]).encode("ascii"), validate=True
+        )
+        if not audio_bytes:
+            return None
+        raw_citations = payload.get("citations", [])
+        if not isinstance(raw_citations, list):
+            return None
+        citations = tuple(Citation.model_validate(item) for item in raw_citations)
+        norm_query = str(payload["normalized_query"])
+        query = str(payload.get("query") or norm_query)
+        kb_hash = str(payload["kb_hash"])
+        voice_id = str(payload["voice_id"])
+        tts_model = str(payload["tts_model"])
+        cache_id = str(
+            payload.get("cache_id")
+            or _deterministic_cache_id(
+                kb_hash=kb_hash,
+                lang_script=lang_script,
+                voice_id=voice_id,
+                tts_model=tts_model,
+                normalized_query=norm_query,
+            )
+        )
+        return CacheEntry(
+            cache_id=cache_id,
+            query=query,
+            normalized_query=norm_query,
+            kb_hash=kb_hash,
+            lang_script=lang_script,
+            voice_id=voice_id,
+            tts_model=tts_model,
+            numbers=frozenset(str(x) for x in payload.get("numbers", ())),
+            entities=frozenset(str(x) for x in payload.get("entities", ())),
+            query_embedding=embedding,
+            answer_text=str(payload["answer_text"]),
+            citations=citations,
+            low_confidence=bool(payload.get("low_confidence", False)),
+            include_archived=bool(payload.get("include_archived", False)),
+            audio_bytes=audio_bytes,
+            audio_mime=str(payload.get("audio_mime") or "audio/ogg"),
+            audio_duration_s=float(payload.get("audio_duration_s", 0.0)),
+        )
+    except Exception:
+        return None
+
+
+def _serialize_bucket(entries: Sequence[CacheEntry]) -> str:
+    return json.dumps(
+        {"v": 1, "entries": [_serialize_entry(item) for item in entries]},
+        separators=(",", ":"),
+        ensure_ascii=False,
+    )
+
+
+def _deserialize_bucket(raw_json: str) -> list[CacheEntry]:
+    try:
+        parsed = json.loads(raw_json)
+    except Exception:
+        return []
+    if not isinstance(parsed, Mapping):
+        return []
+    raw_entries = parsed.get("entries")
+    if not isinstance(raw_entries, list):
+        return []
+    out: list[CacheEntry] = []
+    for item in raw_entries:
+        if isinstance(item, Mapping):
+            entry = _deserialize_entry(item)
+            if entry is not None:
+                out.append(entry)
+    return out
+
+
+def _merge_bucket_entries(
+    *groups: Sequence[CacheEntry],
+    max_entries: int = DEFAULT_BUCKET_MAX_ENTRIES,
+) -> list[CacheEntry]:
+    """Merge bucket entries in chronological order, deduplicated and capped at max_entries."""
+    merged: list[CacheEntry] = []
+    for group in groups:
+        for entry in group:
+            merged = [
+                existing
+                for existing in merged
+                if existing.cache_id != entry.cache_id
+                and existing.normalized_query != entry.normalized_query
+            ]
+            merged.append(entry)
+    if max_entries > 0 and len(merged) > max_entries:
+        merged = merged[-max_entries:]
+    return merged
+
+
+class SemanticCacheBackend(Protocol):
+    """Pluggable slot-bucket persistence backend for SemanticAudioCache."""
+
+    def get_bucket(self, bucket_key: str) -> list[CacheEntry]: ...
+
+    def put_bucket_entry(
+        self,
+        bucket_key: str,
+        entry: CacheEntry,
+        *,
+        existing_entries: Sequence[CacheEntry] = (),
+        max_bucket_entries: int = DEFAULT_BUCKET_MAX_ENTRIES,
+        ttl_seconds: int = DEFAULT_CACHE_TTL_SECONDS,
+    ) -> None: ...
+
+    def flush(self, timeout_s: float = 2.0) -> bool: ...
+
+    def close(self) -> None: ...
+
+
+@dataclass(frozen=True)
+class _WriteTask:
+    bucket_key: str
+    entry: CacheEntry
+    existing_entries: tuple[CacheEntry, ...]
+    max_bucket_entries: int
+    ttl_seconds: int
+
+
+class UpstashRedisCacheBackend:
+    """Zero-dependency Upstash Redis REST backend with strict GET timeouts and async SETs."""
+
+    def __init__(
+        self,
+        *,
+        rest_url: str,
+        rest_token: str,
+        read_timeout_s: float = DEFAULT_REDIS_TIMEOUT_MS / 1000.0,
+        write_timeout_s: float = 2.0,
+        ttl_seconds: int = DEFAULT_CACHE_TTL_SECONDS,
+        max_bucket_entries: int = DEFAULT_BUCKET_MAX_ENTRIES,
+        async_writes: bool = True,
+    ) -> None:
+        cleaned_url = rest_url.strip().rstrip("/")
+        cleaned_token = rest_token.strip()
+        if not cleaned_url or not cleaned_token:
+            raise ValueError("Upstash REST URL and token must not be empty")
+        if read_timeout_s <= 0 or write_timeout_s <= 0:
+            raise ValueError("Upstash REST timeouts must be positive")
+        if ttl_seconds <= 0:
+            raise ValueError("ttl_seconds must be positive")
+
+        self._rest_url = cleaned_url
+        self._rest_token = cleaned_token
+        self._read_timeout_s = float(read_timeout_s)
+        self._write_timeout_s = float(write_timeout_s)
+        self._ttl_seconds = int(ttl_seconds)
+        self._max_bucket_entries = int(max_bucket_entries)
+        self._async_writes = async_writes
+
+        self._state_lock = threading.Lock()
+        self._seen_buckets: OrderedDict[str, None] = OrderedDict()
+        self._write_queue: queue.Queue[_WriteTask | None] = queue.Queue(
+            maxsize=_WRITE_QUEUE_MAXSIZE
+        )
+        self._worker: threading.Thread | None = None
+        self._closed = False
+
+    def _mark_bucket_seen(self, bucket_key: str) -> None:
+        with self._state_lock:
+            self._seen_buckets[bucket_key] = None
+            self._seen_buckets.move_to_end(bucket_key)
+            while len(self._seen_buckets) > 512:
+                self._seen_buckets.popitem(last=False)
+
+    def _is_bucket_seen(self, bucket_key: str) -> bool:
+        with self._state_lock:
+            return bucket_key in self._seen_buckets
+
+    def _post_command(self, command: list[Any], *, timeout_s: float) -> Any:
+        body = json.dumps(command, separators=(",", ":")).encode("utf-8")
+        req = urllib.request.Request(
+            self._rest_url,
+            data=body,
+            method="POST",
+            headers={
+                "Authorization": f"Bearer {self._rest_token}",
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+            status = int(getattr(resp, "status", 200))
+            if status < 200 or status >= 300:
+                raise RuntimeError(f"Upstash REST returned HTTP {status}")
+            raw = resp.read()
+        parsed = json.loads(raw.decode("utf-8"))
+        if not isinstance(parsed, Mapping):
+            raise ValueError("Unexpected Upstash REST response format")
+        if parsed.get("error"):
+            raise RuntimeError(f"Upstash REST command error: {parsed['error']}")
+        return parsed.get("result")
+
+    def _ensure_worker(self) -> None:
+        with self._state_lock:
+            if self._closed:
+                return
+            if self._worker is None or not self._worker.is_alive():
+                self._worker = threading.Thread(
+                    target=self._write_loop,
+                    name="upstash-scache-writer",
+                    daemon=True,
+                )
+                self._worker.start()
+
+    def _execute_write(self, task: _WriteTask) -> None:
+        remote_entries: list[CacheEntry] = []
+        if not self._is_bucket_seen(task.bucket_key):
+            try:
+                raw_existing = self._post_command(
+                    ["GET", task.bucket_key],
+                    timeout_s=self._write_timeout_s,
+                )
+                if isinstance(raw_existing, str) and raw_existing:
+                    remote_entries = _deserialize_bucket(raw_existing)
+                self._mark_bucket_seen(task.bucket_key)
+            except Exception:
+                logger.debug("Upstash background GET before SET skipped", exc_info=True)
+
+        merged = _merge_bucket_entries(
+            remote_entries,
+            task.existing_entries,
+            (task.entry,),
+            max_entries=task.max_bucket_entries,
+        )
+        payload = _serialize_bucket(merged)
+        ttl = task.ttl_seconds or self._ttl_seconds
+        self._post_command(
+            ["SET", task.bucket_key, payload, "EX", ttl],
+            timeout_s=self._write_timeout_s,
+        )
+        self._mark_bucket_seen(task.bucket_key)
+
+    def _write_loop(self) -> None:
+        while True:
+            item = self._write_queue.get()
+            try:
+                if item is None:
+                    return
+                try:
+                    self._execute_write(item)
+                except Exception:
+                    logger.debug(
+                        "Upstash semantic cache SET failed (fail-open)",
+                        exc_info=True,
+                    )
+            finally:
+                self._write_queue.task_done()
+
+    def get_bucket(self, bucket_key: str) -> list[CacheEntry]:
+        """Fetch slot bucket with strict timeout, failing open to [] on any error."""
+        try:
+            result = self._post_command(
+                ["GET", bucket_key],
+                timeout_s=self._read_timeout_s,
+            )
+            self._mark_bucket_seen(bucket_key)
+            if not isinstance(result, str) or not result:
+                return []
+            return _deserialize_bucket(result)
+        except Exception:
+            logger.debug(
+                "Upstash semantic cache GET degraded to miss (fail-open)",
+                exc_info=True,
+            )
+            return []
+
+    def put_bucket_entry(
+        self,
+        bucket_key: str,
+        entry: CacheEntry,
+        *,
+        existing_entries: Sequence[CacheEntry] = (),
+        max_bucket_entries: int = DEFAULT_BUCKET_MAX_ENTRIES,
+        ttl_seconds: int = DEFAULT_CACHE_TTL_SECONDS,
+    ) -> None:
+        """Persist entry into slot bucket asynchronously without blocking caller turns."""
+        if self._closed:
+            return
+        task = _WriteTask(
+            bucket_key=bucket_key,
+            entry=entry,
+            existing_entries=tuple(existing_entries),
+            max_bucket_entries=max_bucket_entries or self._max_bucket_entries,
+            ttl_seconds=ttl_seconds or self._ttl_seconds,
+        )
+        if not self._async_writes:
+            try:
+                self._execute_write(task)
+            except Exception:
+                logger.debug(
+                    "Upstash semantic cache SET failed (fail-open)",
+                    exc_info=True,
+                )
+            return
+
+        self._ensure_worker()
+        try:
+            self._write_queue.put_nowait(task)
+        except queue.Full:
+            logger.debug("Upstash semantic cache write queue full; dropping write")
+
+    def flush(self, timeout_s: float = 2.0) -> bool:
+        """Wait up to timeout_s for queued background writes to finish."""
+        if not self._async_writes:
+            return True
+        deadline = time.monotonic() + max(0.0, timeout_s)
+        with self._write_queue.all_tasks_done:
+            while self._write_queue.unfinished_tasks > 0:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0.0:
+                    return False
+                self._write_queue.all_tasks_done.wait(timeout=remaining)
+        return True
+
+    def close(self) -> None:
+        with self._state_lock:
+            if self._closed:
+                return
+            self._closed = True
+            worker = self._worker
+        if worker is not None and worker.is_alive():
+            with contextlib.suppress(queue.Full):
+                self._write_queue.put_nowait(None)
+            worker.join(timeout=0.5)
+
+
+class LocalFileCacheBackend:
+    """Local SQLite or JSON slot-bucket persistence backend for multi-session dev testing."""
+
+    def __init__(
+        self,
+        path: Path | str,
+        *,
+        ttl_seconds: int = DEFAULT_CACHE_TTL_SECONDS,
+        max_bucket_entries: int = DEFAULT_BUCKET_MAX_ENTRIES,
+    ) -> None:
+        self._path = Path(path)
+        self._ttl_seconds = int(ttl_seconds)
+        self._max_bucket_entries = int(max_bucket_entries)
+        self._is_json = self._path.suffix.lower() == ".json"
+        self._lock = threading.RLock()
+        self._path.parent.mkdir(parents=True, exist_ok=True)
+        if not self._is_json:
+            with self._connect_sqlite() as conn:
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS scache_buckets (
+                        bucket_key TEXT PRIMARY KEY,
+                        payload TEXT NOT NULL,
+                        expires_at REAL NOT NULL
+                    )
+                    """
+                )
+
+    def _connect_sqlite(self) -> sqlite3.Connection:
+        return sqlite3.connect(str(self._path), timeout=0.25)
+
+    def _read_json_store(self) -> dict[str, dict[str, Any]]:
+        if not self._path.is_file():
+            return {}
+        try:
+            data = json.loads(self._path.read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def _write_json_store(self, data: Mapping[str, Any]) -> None:
+        tmp_path = self._path.with_name(
+            f".{self._path.name}.{threading.get_ident()}.tmp"
+        )
+        tmp_path.write_text(
+            json.dumps(data, separators=(",", ":"), ensure_ascii=False),
+            encoding="utf-8",
+        )
+        tmp_path.replace(self._path)
+
+    def get_bucket(self, bucket_key: str) -> list[CacheEntry]:
+        now = time.time()
+        with self._lock:
+            try:
+                if self._is_json:
+                    store = self._read_json_store()
+                    item = store.get(bucket_key)
+                    if not isinstance(item, Mapping):
+                        return []
+                    if float(item.get("expires_at", 0.0)) <= now:
+                        store.pop(bucket_key, None)
+                        self._write_json_store(store)
+                        return []
+                    payload = item.get("payload")
+                    return (
+                        _deserialize_bucket(payload) if isinstance(payload, str) else []
+                    )
+
+                with self._connect_sqlite() as conn:
+                    row = conn.execute(
+                        "SELECT payload, expires_at FROM scache_buckets WHERE bucket_key = ?",
+                        (bucket_key,),
+                    ).fetchone()
+                    if row is None:
+                        return []
+                    payload, expires_at = str(row[0]), float(row[1])
+                    if expires_at <= now:
+                        conn.execute(
+                            "DELETE FROM scache_buckets WHERE bucket_key = ?",
+                            (bucket_key,),
+                        )
+                        return []
+                    return _deserialize_bucket(payload)
+            except Exception:
+                logger.debug("Local cache GET failed (fail-open)", exc_info=True)
+                return []
+
+    def put_bucket_entry(
+        self,
+        bucket_key: str,
+        entry: CacheEntry,
+        *,
+        existing_entries: Sequence[CacheEntry] = (),
+        max_bucket_entries: int = DEFAULT_BUCKET_MAX_ENTRIES,
+        ttl_seconds: int = DEFAULT_CACHE_TTL_SECONDS,
+    ) -> None:
+        ttl = ttl_seconds or self._ttl_seconds
+        cap = max_bucket_entries or self._max_bucket_entries
+        expires_at = time.time() + ttl
+        with self._lock:
+            try:
+                remote = self.get_bucket(bucket_key)
+                merged = _merge_bucket_entries(
+                    remote,
+                    existing_entries,
+                    (entry,),
+                    max_entries=cap,
+                )
+                payload = _serialize_bucket(merged)
+                if self._is_json:
+                    store = self._read_json_store()
+                    store[bucket_key] = {"payload": payload, "expires_at": expires_at}
+                    self._write_json_store(store)
+                    return
+
+                with self._connect_sqlite() as conn:
+                    conn.execute(
+                        """
+                        INSERT INTO scache_buckets (bucket_key, payload, expires_at)
+                        VALUES (?, ?, ?)
+                        ON CONFLICT(bucket_key) DO UPDATE SET
+                            payload = excluded.payload,
+                            expires_at = excluded.expires_at
+                        """,
+                        (bucket_key, payload, expires_at),
+                    )
+            except Exception:
+                logger.debug("Local cache SET failed (fail-open)", exc_info=True)
+
+    def flush(self, timeout_s: float = 2.0) -> bool:
+        _ = timeout_s
+        return True
+
+    def close(self) -> None:
+        return None
+
+
+def create_cache_backend_from_settings(
+    settings: Settings,
+) -> SemanticCacheBackend | None:
+    """Create Upstash Redis, local SQLite/JSON, or None (pure RAM LRU) backend."""
+    url = settings.UPSTASH_REDIS_REST_URL
+    token = settings.UPSTASH_REDIS_REST_TOKEN
+    if url and token:
+        return UpstashRedisCacheBackend(
+            rest_url=url,
+            rest_token=token,
+            read_timeout_s=settings.SEMANTIC_CACHE_REDIS_TIMEOUT_MS / 1000.0,
+            ttl_seconds=settings.SEMANTIC_CACHE_TTL_SECONDS,
+            max_bucket_entries=DEFAULT_BUCKET_MAX_ENTRIES,
+        )
+    if url or token:
+        logger.warning(
+            "Only one Upstash Redis env var is configured; falling back from Redis semantic cache"
+        )
+    if settings.SEMANTIC_CACHE_LOCAL_PATH is not None:
+        return LocalFileCacheBackend(
+            settings.SEMANTIC_CACHE_LOCAL_PATH,
+            ttl_seconds=settings.SEMANTIC_CACHE_TTL_SECONDS,
+            max_bucket_entries=DEFAULT_BUCKET_MAX_ENTRIES,
+        )
+    return None
+
+
 class SemanticAudioCache:
     """Thread-safe, entity-locked, KB-hashed LRU semantic cache for synthesized replies."""
 
@@ -700,6 +1295,9 @@ class SemanticAudioCache:
         similarity_threshold: float = 0.92,
         max_entries: int = 128,
         max_bytes: int = 16 * 1024 * 1024,
+        backend: SemanticCacheBackend | None = None,
+        bucket_max_entries: int = DEFAULT_BUCKET_MAX_ENTRIES,
+        bucket_ttl_seconds: int = DEFAULT_CACHE_TTL_SECONDS,
     ) -> None:
         if not kb_hash.strip():
             raise ValueError("kb_hash must not be empty")
@@ -709,6 +1307,10 @@ class SemanticAudioCache:
             raise ValueError("max_entries must be positive")
         if max_bytes <= 0:
             raise ValueError("max_bytes must be positive")
+        if bucket_max_entries <= 0:
+            raise ValueError("bucket_max_entries must be positive")
+        if bucket_ttl_seconds <= 0:
+            raise ValueError("bucket_ttl_seconds must be positive")
 
         self._embedder = embedder
         self.kb_hash = kb_hash
@@ -716,12 +1318,40 @@ class SemanticAudioCache:
         self.similarity_threshold = similarity_threshold
         self.max_entries = max_entries
         self.max_bytes = max_bytes
+        self._backend = backend
+        self.bucket_max_entries = bucket_max_entries
+        self.bucket_ttl_seconds = bucket_ttl_seconds
 
         self._lock = threading.RLock()
         self._entries: OrderedDict[str, CacheEntry] = OrderedDict()
         self._exact_index: dict[tuple[PartitionKey, str], str] = {}
         self._total_bytes = 0
-        self._counter = 0
+
+    @classmethod
+    def from_settings(
+        cls,
+        settings: Settings,
+        *,
+        embedder: Embedder,
+        kb_hash: str,
+        entity_config: PackEntityConfig,
+    ) -> SemanticAudioCache:
+        """Construct SemanticAudioCache wired with the backend configured in Settings."""
+        backend = create_cache_backend_from_settings(settings)
+        return cls(
+            embedder=embedder,
+            kb_hash=kb_hash,
+            entity_config=entity_config,
+            similarity_threshold=settings.SEMANTIC_CACHE_SIMILARITY_THRESHOLD,
+            max_entries=settings.SEMANTIC_CACHE_MAX_ENTRIES,
+            max_bytes=settings.SEMANTIC_CACHE_MAX_BYTES,
+            backend=backend,
+            bucket_ttl_seconds=settings.SEMANTIC_CACHE_TTL_SECONDS,
+        )
+
+    @property
+    def backend(self) -> SemanticCacheBackend | None:
+        return self._backend
 
     @property
     def entry_count(self) -> int:
@@ -732,6 +1362,17 @@ class SemanticAudioCache:
     def total_bytes(self) -> int:
         with self._lock:
             return self._total_bytes
+
+    def flush(self, timeout_s: float = 2.0) -> bool:
+        """Flush any pending background backend writes."""
+        if self._backend is None:
+            return True
+        return self._backend.flush(timeout_s=timeout_s)
+
+    def close(self) -> None:
+        """Close the pluggable persistence backend cleanly."""
+        if self._backend is not None:
+            self._backend.close()
 
     @staticmethod
     def _partition_for(entry: CacheEntry) -> PartitionKey:
@@ -746,11 +1387,59 @@ class SemanticAudioCache:
         if self._exact_index.get(exact_key) == cache_id:
             self._exact_index.pop(exact_key, None)
 
+    def _upsert_ram_entry_locked(self, entry: CacheEntry) -> None:
+        if len(entry.audio_bytes) > self.max_bytes:
+            return
+        partition = self._partition_for(entry)
+        if entry.cache_id in self._entries:
+            self._evict_entry(entry.cache_id)
+        existing_id = self._exact_index.get((partition, entry.normalized_query))
+        if existing_id is not None:
+            self._evict_entry(existing_id)
+
+        while self._entries and (
+            len(self._entries) >= self.max_entries
+            or self._total_bytes + len(entry.audio_bytes) > self.max_bytes
+        ):
+            oldest_id = next(iter(self._entries))
+            self._evict_entry(oldest_id)
+
+        self._entries[entry.cache_id] = entry
+        self._exact_index[(partition, entry.normalized_query)] = entry.cache_id
+        self._total_bytes += len(entry.audio_bytes)
+
     def clear(self) -> None:
         with self._lock:
             self._entries.clear()
             self._exact_index.clear()
             self._total_bytes = 0
+
+    def _score_candidates_locked(
+        self,
+        *,
+        candidates: Sequence[CacheEntry],
+        query_vec: NDArray[np.float32],
+    ) -> CacheLookupResult | None:
+        best_entry: CacheEntry | None = None
+        best_sim = -1.0
+        for candidate in candidates:
+            if candidate.cache_id not in self._entries:
+                continue
+            if candidate.query_embedding.shape != query_vec.shape:
+                continue
+            sim = float(np.dot(candidate.query_embedding, query_vec))
+            if sim > best_sim:
+                best_sim = sim
+                best_entry = candidate
+        if best_entry is None or best_sim < self.similarity_threshold:
+            return None
+        self._entries.move_to_end(best_entry.cache_id)
+        return CacheLookupResult(
+            entry=best_entry,
+            tier="semantic",
+            similarity=round(best_sim, 6),
+            latency_ms=0.0,
+        )
 
     def lookup(
         self,
@@ -774,8 +1463,8 @@ class SemanticAudioCache:
         partition: PartitionKey = (self.kb_hash, lang_script, voice_id, tts_model)
         excluded = exclude_ids or frozenset()
 
+        # Tier 1: Exact normalized query match inside RAM partition
         with self._lock:
-            # Tier 1: Exact normalized query match inside matching partition
             exact_id = self._exact_index.get((partition, norm_query))
             if exact_id is not None and exact_id not in excluded:
                 exact_entry = self._entries.get(exact_id)
@@ -789,9 +1478,10 @@ class SemanticAudioCache:
                         latency_ms=elapsed_ms,
                     )
 
-            # Tier 2: Pre-filter strictly by partition + exact canonical entity/number slots
-            query_slots = extract_query_slots(query, self.entity_config)
-            candidates = [
+        # Tier 2: Pre-filter RAM strictly by partition + exact canonical entity/number slots
+        query_slots = extract_query_slots(query, self.entity_config)
+        with self._lock:
+            ram_candidates = [
                 entry
                 for cid, entry in self._entries.items()
                 if cid not in excluded
@@ -799,34 +1489,86 @@ class SemanticAudioCache:
                 and entry.numbers == query_slots.numbers
                 and entry.entities == query_slots.entities
             ]
-            if not candidates:
-                return None
 
-        query_vec = _l2_normalize_1d(
-            np.asarray(self._embedder.embed_query(query), dtype=np.float32)
+        query_vec: NDArray[np.float32] | None = None
+        if ram_candidates:
+            query_vec = _l2_normalize_1d(
+                np.asarray(self._embedder.embed_query(query), dtype=np.float32)
+            )
+            with self._lock:
+                ram_hit = self._score_candidates_locked(
+                    candidates=ram_candidates,
+                    query_vec=query_vec,
+                )
+                if ram_hit is not None:
+                    elapsed_ms = round((time.perf_counter() - start) * 1000.0, 3)
+                    return CacheLookupResult(
+                        entry=ram_hit.entry,
+                        tier="semantic",
+                        similarity=ram_hit.similarity,
+                        latency_ms=elapsed_ms,
+                    )
+
+        # Tier 3: Pluggable slot-bucketed persistence backend (e.g. Upstash Redis)
+        if self._backend is None:
+            return None
+
+        bucket_key = build_slot_bucket_key(
+            kb_hash=self.kb_hash,
+            lang_script=lang_script,
+            voice_id=voice_id,
+            tts_model=tts_model,
+            slots=query_slots,
         )
+        remote_entries = self._backend.get_bucket(bucket_key)
+        valid_remote = [
+            entry
+            for entry in remote_entries
+            if self._partition_for(entry) == partition
+            and entry.numbers == query_slots.numbers
+            and entry.entities == query_slots.entities
+            and len(entry.audio_bytes) <= self.max_bytes
+        ]
+        if not valid_remote:
+            return None
 
         with self._lock:
-            best_entry: CacheEntry | None = None
-            best_sim = -1.0
-            for candidate in candidates:
-                # Candidate might have been evicted between lock acquisitions.
-                if candidate.cache_id not in self._entries:
-                    continue
-                sim = float(np.dot(candidate.query_embedding, query_vec))
-                if sim > best_sim:
-                    best_sim = sim
-                    best_entry = candidate
+            for entry in valid_remote:
+                self._upsert_ram_entry_locked(entry)
+            exact_id = self._exact_index.get((partition, norm_query))
+            if exact_id is not None and exact_id not in excluded:
+                exact_entry = self._entries.get(exact_id)
+                if exact_entry is not None:
+                    self._entries.move_to_end(exact_id)
+                    elapsed_ms = round((time.perf_counter() - start) * 1000.0, 3)
+                    return CacheLookupResult(
+                        entry=exact_entry,
+                        tier="exact",
+                        similarity=1.0,
+                        latency_ms=elapsed_ms,
+                    )
 
-            if best_entry is None or best_sim < self.similarity_threshold:
+        eligible_remote = [e for e in valid_remote if e.cache_id not in excluded]
+        if not eligible_remote:
+            return None
+
+        if query_vec is None:
+            query_vec = _l2_normalize_1d(
+                np.asarray(self._embedder.embed_query(query), dtype=np.float32)
+            )
+
+        with self._lock:
+            remote_hit = self._score_candidates_locked(
+                candidates=eligible_remote,
+                query_vec=query_vec,
+            )
+            if remote_hit is None:
                 return None
-
-            self._entries.move_to_end(best_entry.cache_id)
             elapsed_ms = round((time.perf_counter() - start) * 1000.0, 3)
             return CacheLookupResult(
-                entry=best_entry,
+                entry=remote_hit.entry,
                 tier="semantic",
-                similarity=round(best_sim, 6),
+                similarity=remote_hit.similarity,
                 latency_ms=elapsed_ms,
             )
 
@@ -866,41 +1608,63 @@ class SemanticAudioCache:
             np.asarray(self._embedder.embed_query(query), dtype=np.float32)
         )
         partition: PartitionKey = (self.kb_hash, lang_script, voice_id, tts_model)
+        cache_id = _deterministic_cache_id(
+            kb_hash=self.kb_hash,
+            lang_script=lang_script,
+            voice_id=voice_id,
+            tts_model=tts_model,
+            normalized_query=norm_query,
+        )
+        entry = CacheEntry(
+            cache_id=cache_id,
+            query=query,
+            normalized_query=norm_query,
+            kb_hash=self.kb_hash,
+            lang_script=lang_script,
+            voice_id=voice_id,
+            tts_model=tts_model,
+            numbers=slots.numbers,
+            entities=slots.entities,
+            query_embedding=query_vec,
+            answer_text=answer_text,
+            citations=tuple(citations),
+            low_confidence=low_confidence,
+            include_archived=include_archived,
+            audio_bytes=audio_bytes,
+            audio_mime=audio_mime,
+            audio_duration_s=audio_duration_s,
+        )
 
         with self._lock:
-            existing_id = self._exact_index.get((partition, norm_query))
-            if existing_id is not None:
-                self._evict_entry(existing_id)
+            self._upsert_ram_entry_locked(entry)
+            bucket_peers = [
+                existing
+                for existing in self._entries.values()
+                if existing.cache_id != entry.cache_id
+                and self._partition_for(existing) == partition
+                and existing.numbers == slots.numbers
+                and existing.entities == slots.entities
+            ]
 
-            while self._entries and (
-                len(self._entries) >= self.max_entries
-                or self._total_bytes + len(audio_bytes) > self.max_bytes
-            ):
-                oldest_id = next(iter(self._entries))
-                self._evict_entry(oldest_id)
-
-            self._counter += 1
-            cache_id = f"cache-{self._counter:05d}"
-            entry = CacheEntry(
-                cache_id=cache_id,
-                query=query,
-                normalized_query=norm_query,
+        if self._backend is not None:
+            bucket_key = build_slot_bucket_key(
                 kb_hash=self.kb_hash,
                 lang_script=lang_script,
                 voice_id=voice_id,
                 tts_model=tts_model,
-                numbers=slots.numbers,
-                entities=slots.entities,
-                query_embedding=query_vec,
-                answer_text=answer_text,
-                citations=tuple(citations),
-                low_confidence=low_confidence,
-                include_archived=include_archived,
-                audio_bytes=audio_bytes,
-                audio_mime=audio_mime,
-                audio_duration_s=audio_duration_s,
+                slots=slots,
             )
-            self._entries[cache_id] = entry
-            self._exact_index[(partition, norm_query)] = cache_id
-            self._total_bytes += len(audio_bytes)
-            return entry
+            try:
+                self._backend.put_bucket_entry(
+                    bucket_key,
+                    entry,
+                    existing_entries=bucket_peers,
+                    max_bucket_entries=self.bucket_max_entries,
+                    ttl_seconds=self.bucket_ttl_seconds,
+                )
+            except Exception:
+                logger.debug(
+                    "Backend put_bucket_entry failed (fail-open)", exc_info=True
+                )
+
+        return entry

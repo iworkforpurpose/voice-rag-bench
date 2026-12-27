@@ -72,6 +72,11 @@ def _clear_settings_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "SEMANTIC_CACHE_SIMILARITY_THRESHOLD",
         "SEMANTIC_CACHE_MAX_ENTRIES",
         "SEMANTIC_CACHE_MAX_BYTES",
+        "SEMANTIC_CACHE_LOCAL_PATH",
+        "SEMANTIC_CACHE_REDIS_TIMEOUT_MS",
+        "SEMANTIC_CACHE_TTL_SECONDS",
+        "UPSTASH_REDIS_REST_URL",
+        "UPSTASH_REDIS_REST_TOKEN",
         "AGENT_NAME",
         "RAG_MODE",
     ]
@@ -145,6 +150,11 @@ def test_settings_loads_valid_env_with_defaults(
     assert settings.SEMANTIC_CACHE_SIMILARITY_THRESHOLD == 0.92
     assert settings.SEMANTIC_CACHE_MAX_ENTRIES == 128
     assert settings.SEMANTIC_CACHE_MAX_BYTES == 16 * 1024 * 1024
+    assert settings.SEMANTIC_CACHE_LOCAL_PATH is None
+    assert settings.SEMANTIC_CACHE_REDIS_TIMEOUT_MS == 250
+    assert settings.SEMANTIC_CACHE_TTL_SECONDS == 604_800
+    assert settings.UPSTASH_REDIS_REST_URL is None
+    assert settings.UPSTASH_REDIS_REST_TOKEN is None
     assert settings.AGENT_NAME == "voice-rag-agent"
     assert not hasattr(settings, "TAVUS_API_KEY")
     assert not hasattr(settings, "TAVUS_REPLICA_ID")
@@ -168,6 +178,13 @@ def test_settings_allows_optional_and_numeric_overrides(
     monkeypatch.setenv("SEMANTIC_CACHE_SIMILARITY_THRESHOLD", "0.95")
     monkeypatch.setenv("SEMANTIC_CACHE_MAX_ENTRIES", "64")
     monkeypatch.setenv("SEMANTIC_CACHE_MAX_BYTES", "1048576")
+    monkeypatch.setenv("SEMANTIC_CACHE_LOCAL_PATH", "/tmp/scache.db")
+    monkeypatch.setenv("SEMANTIC_CACHE_REDIS_TIMEOUT_MS", "300")
+    monkeypatch.setenv("SEMANTIC_CACHE_TTL_SECONDS", "86400")
+    monkeypatch.setenv(
+        "UPSTASH_REDIS_REST_URL", "  https://redis.example.upstash.io/  "
+    )
+    monkeypatch.setenv("UPSTASH_REDIS_REST_TOKEN", "  token_123  ")
     monkeypatch.setenv("AGENT_NAME", "custom-voice-agent")
     monkeypatch.setenv("KNOWLEDGE_PACK_PATH", "data/packs/custom_pack")
     monkeypatch.setenv("RAG_MODE", " tool_call ")
@@ -184,6 +201,12 @@ def test_settings_allows_optional_and_numeric_overrides(
     assert settings.SEMANTIC_CACHE_SIMILARITY_THRESHOLD == 0.95
     assert settings.SEMANTIC_CACHE_MAX_ENTRIES == 64
     assert settings.SEMANTIC_CACHE_MAX_BYTES == 1048576
+    local_path = settings.SEMANTIC_CACHE_LOCAL_PATH
+    assert local_path == Path("/tmp/scache.db")
+    assert settings.SEMANTIC_CACHE_REDIS_TIMEOUT_MS == 300
+    assert settings.SEMANTIC_CACHE_TTL_SECONDS == 86400
+    assert settings.UPSTASH_REDIS_REST_URL == "https://redis.example.upstash.io/"
+    assert settings.UPSTASH_REDIS_REST_TOKEN == "token_123"
     assert settings.AGENT_NAME == "custom-voice-agent"
     assert settings.RAG_MODE == "tool_call"
     pack_path = settings.KNOWLEDGE_PACK_PATH

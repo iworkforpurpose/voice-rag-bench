@@ -56,4 +56,5 @@ export interface TurnTelemetryPayload {
   e2e_ms: number;
   estimated_cost_usd: number;
   provider_stack: Record<string, string>;
+  cache_hit?: boolean;
 }

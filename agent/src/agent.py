@@ -1076,13 +1076,11 @@ def prewarm(proc: JobProcess) -> None:
     if settings.ENABLE_SEMANTIC_CACHE:
         kb_hash = compute_kb_hash(pack_path)
         entity_config = load_pack_entity_config(pack_path, chunks)
-        proc.userdata["semantic_cache"] = SemanticAudioCache(
+        proc.userdata["semantic_cache"] = SemanticAudioCache.from_settings(
+            settings,
             embedder=embedder,
             kb_hash=kb_hash,
             entity_config=entity_config,
-            similarity_threshold=settings.SEMANTIC_CACHE_SIMILARITY_THRESHOLD,
-            max_entries=settings.SEMANTIC_CACHE_MAX_ENTRIES,
-            max_bytes=settings.SEMANTIC_CACHE_MAX_BYTES,
         )
     else:
         proc.userdata["semantic_cache"] = None
@@ -1233,6 +1231,13 @@ async def entrypoint(ctx: JobContext) -> None:
             timeout_task.cancel()
 
     session.on("close", _on_session_close)
+
+    if semantic_cache is not None and hasattr(ctx, "add_shutdown_callback"):
+
+        async def _flush_semantic_cache(_reason: str = "") -> None:
+            await asyncio.to_thread(semantic_cache.flush, 0.5)
+
+        ctx.add_shutdown_callback(_flush_semantic_cache)
 
     greeting_handle = say_with_static_audio(
         session,

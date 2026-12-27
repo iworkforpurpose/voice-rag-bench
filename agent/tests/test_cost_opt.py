@@ -29,6 +29,7 @@ from rag_core.models import Citation, RetrievalResult, TurnTelemetry
 from rag_core.retriever import HybridRetriever, tokenize
 from rag_core.semantic_cache import (
     SemanticAudioCache,
+    UpstashRedisCacheBackend,
     compute_kb_hash,
     load_pack_entity_config,
 )
@@ -987,3 +988,160 @@ async def test_tts_node_caches_uninterrupted_turn_and_skips_interrupted(
     assert hit is not None
     assert hit.entry.answer_text == "Annual tuition is A$46,500."
     assert hit.entry.audio_mime == "audio/ogg"
+
+
+def test_prewarm_wires_upstash_backend_from_env_and_falls_back_when_unset(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for key in (
+        "UPSTASH_REDIS_REST_URL",
+        "UPSTASH_REDIS_REST_TOKEN",
+        "SEMANTIC_CACHE_LOCAL_PATH",
+    ):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("LIVEKIT_URL", "wss://test.livekit.cloud")
+    monkeypatch.setenv("LIVEKIT_API_KEY", "lk_key")
+    monkeypatch.setenv("LIVEKIT_API_SECRET", "lk_secret")
+    monkeypatch.setenv("DEEPGRAM_API_KEY", "dg_key")
+    monkeypatch.setenv("GEMINI_API_KEY", "gem_key")
+    monkeypatch.setenv("ELEVEN_API_KEY", "el_key")
+    monkeypatch.setenv("KNOWLEDGE_PACK_PATH", "data/packs/pacific_crest_uni")
+
+    monkeypatch.setattr(agent_module.silero.VAD, "load", lambda: object())
+    monkeypatch.setattr(
+        agent_module.FastEmbedder,
+        "from_settings",
+        classmethod(lambda cls, *_a, **_kw: _CacheTestEmbedder()),
+    )
+
+    class _Proc:
+        def __init__(self) -> None:
+            self.userdata: dict[str, Any] = {}
+
+    proc_mem = _Proc()
+    agent_module.prewarm(proc_mem)  # type: ignore[arg-type]
+    assert isinstance(proc_mem.userdata["semantic_cache"], SemanticAudioCache)
+    assert proc_mem.userdata["semantic_cache"].backend is None
+
+    monkeypatch.setenv("UPSTASH_REDIS_REST_URL", "https://redis.example.upstash.io")
+    monkeypatch.setenv("UPSTASH_REDIS_REST_TOKEN", "upstash-secret-token")
+    proc_redis = _Proc()
+    agent_module.prewarm(proc_redis)  # type: ignore[arg-type]
+    cache_redis = proc_redis.userdata["semantic_cache"]
+    assert isinstance(cache_redis, SemanticAudioCache)
+    assert isinstance(cache_redis.backend, UpstashRedisCacheBackend)
+    cache_redis.close()
+
+
+async def test_cross_session_shared_backend_blocks_same_call_repeat_but_hits_next_call(
+    tmp_path: Path,
+) -> None:
+    pack_path = _resolve_pack_path(Path("data/packs/pacific_crest_uni"))
+    chunks = load_and_chunk_pack(pack_path)
+    embedder = _CacheTestEmbedder()
+    retriever = HybridRetriever(chunks, embedder=embedder)
+    kb_hash = compute_kb_hash(pack_path)
+    entity_config = load_pack_entity_config(pack_path, chunks)
+    db_path = tmp_path / "shared_scache.db"
+
+    settings_a = _make_settings(SEMANTIC_CACHE_LOCAL_PATH=db_path)
+    settings_b = _make_settings(SEMANTIC_CACHE_LOCAL_PATH=db_path)
+    cache_a = SemanticAudioCache.from_settings(
+        settings_a,
+        embedder=embedder,
+        kb_hash=kb_hash,
+        entity_config=entity_config,
+    )
+    cache_b = SemanticAudioCache.from_settings(
+        settings_b,
+        embedder=embedder,
+        kb_hash=kb_hash,
+        entity_config=entity_config,
+    )
+
+    opus_bytes, dur_s = encode_audio_frames_opus(_make_pcm_frames(seconds=0.2))
+    stored = cache_a.put(
+        query="What are the 2027 annual and total tuition fees in AUD for MSc in Data Science and AI?",
+        voice_id="voice-1",
+        tts_model="eleven_v4_turbo",
+        answer_text="Annual tuition for MSc in Data Science is A$46,500.",
+        citations=[
+            Citation(
+                doc_id="pcu-06-tuition-fees-2027",
+                title="2027 Tuition Fees",
+                section_heading="MSc",
+                source_url="https://pacificcrest.edu.au/fees",
+                effective_year=2027,
+                score=0.032,
+                snippet="Annual tuition is A$46,500.",
+            )
+        ],
+        low_confidence=False,
+        include_archived=False,
+        audio_bytes=opus_bytes,
+        audio_duration_s=dur_s,
+    )
+    assert stored is not None
+    cache_a.flush()
+
+    class _FakeActivity:
+        def __init__(self, session: Any) -> None:
+            self.session = session
+
+        async def update_chat_ctx(self, *_args: Any, **_kwargs: Any) -> None:
+            return None
+
+    class _SpyAudioSession:
+        def __init__(self) -> None:
+            self.spoken: list[str] = []
+
+        def say(self, text: str, **_kwargs: Any) -> Any:
+            self.spoken.append(text)
+            return None
+
+    # User A's session already received this entry -> repeating inside same call misses.
+    agent_a = VoiceRagAgent(
+        retriever=retriever,
+        room=_FakeCacheRoom(),
+        semantic_cache=cache_a,
+        voice_id="voice-1",
+        tts_model="eleven_v4_turbo",
+    )
+    agent_a._served_cache_ids.add(stored.cache_id)
+    assert (
+        await agent_a.try_serve_cached_turn(
+            "What are the 2027 annual and total tuition fees in AUD for MSc in Data Science and AI?",
+            session=_SpyAudioSession(),
+        )
+        is False
+    )
+
+    # User B in a brand-new subprocess/session (empty RAM, fresh served_cache_ids) hits!
+    assert cache_b.entry_count == 0
+    spy_b = _SpyAudioSession()
+    agent_b = VoiceRagAgent(
+        retriever=retriever,
+        room=_FakeCacheRoom(),
+        semantic_cache=cache_b,
+        voice_id="voice-1",
+        tts_model="eleven_v4_turbo",
+        telemetry_tracker=TurnTelemetryTracker(
+            provider_stack={
+                "stt": "deepgram-nova-3-multi",
+                "llm": "gemini-flash",
+                "tts": "elevenlabs-v4-turbo",
+                "runtime": "livekit-cloud",
+            }
+        ),
+    )
+    agent_b._activity = _FakeActivity(spy_b)  # type: ignore[assignment]
+    assert (
+        await agent_b.try_serve_cached_turn(
+            "What are the 2027 annual and total tuition fees in AUD for MSc in Data Science and AI?",
+            session=spy_b,
+        )
+        is True
+    )
+    assert spy_b.spoken == ["Annual tuition for MSc in Data Science is A$46,500."]
+    cache_a.close()
+    cache_b.close()
