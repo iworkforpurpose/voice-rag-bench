@@ -30,7 +30,7 @@ Real-time multilingual Voice RAG benchmarking platform across LiveKit Agents and
 1. **Shared Hybrid Retrieval & Guardrails ([`packages/rag_core/`](packages/rag_core/))**: Combines `FastEmbedder` (`sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`) with BM25 and Reciprocal Rank Fusion (`k=60`, `4.49 ms` p50 retrieval), table-aware Markdown chunking ([`chunker.py`](packages/rag_core/src/rag_core/chunker.py)), default exclusion of `status: archived` documents (2026 tuition schedules), and multilingual prompt-injection / low-confidence gates ([`guardrails.py`](packages/rag_core/src/rag_core/guardrails.py)).
 2. **Pre-Turn Speculative RAG & LiveKit Worker ([`agent/src/agent.py`](agent/src/agent.py))**: Runs on LiveKit Cloud (`ap-south`) with `noise_cancellation.BVC()`, prewarmed Silero VAD (`0.35s` min endpointing, 2-word barge-in, `preemptive_generation` disabled), Deepgram Nova-3 Multi (`language=multi`, `smart_format=true`, 13 domain keyterms), Gemini 3.5 Flash-Lite (`thinking_level="minimal"`), ElevenLabs `eleven_v4_turbo` (Alexandra, `POST /v1/text-to-dialogue/stream`), `180s` session timeout guard, and WebRTC DataChannel sideband publishing (`rag.citations` and `rag.telemetry` via [`agent/src/telemetry_bridge.py`](agent/src/telemetry_bridge.py)).
 3. **Pipecat Parity Harness ([`services/pipecat_parity/runner.py`](services/pipecat_parity/runner.py))**: Wires Pipecat `PipelineWorker` and `RagGuardrailProcessor` directly to `packages/rag_core` with zero duplicated retrieval, guardrail, or telemetry logic (framework-decoupling proof; `orchestrator_latency_delta_measured: false`).
-4. **Swiss Lab Next.js Frontend ([`web/`](web/))**: Rebuilt on commit `a93339c` as a light-first 12-column workbench (`/`), ablations and unit-economics dashboard (`/benchmarks`), and 100-question eval explorer (`/evals`). In production, [`web/app/api/token/route.ts`](web/app/api/token/route.ts) mints 5-minute LiveKit JWTs pinned to `AGENT_NAME` and enforces a `10 req / 10 min` trusted-IP sliding window via Upstash Redis REST `/pipeline` (falling back to an in-memory window locally).
+4. **Swiss Lab Next.js Frontend ([`web/`](web/))**: Rebuilt on commit `a93339c` as a light-first 12-column workbench (`/`), ablations and unit-economics dashboard (`/benchmarks`), and 100-question eval explorer (`/evals`), with an always-visible header usage capsule (`<LiveUsageCapsule />` via [`web/app/api/stats/route.ts`](web/app/api/stats/route.ts)) reporting active LiveKit voice callers and unique users who completed a real turn (`SCARD vrb:stats:talked_users`). In production, [`web/app/api/token/route.ts`](web/app/api/token/route.ts) mints 5-minute LiveKit JWTs pinned to `AGENT_NAME` (embedding an HMAC-SHA256 `user_hash` from an `HttpOnly` caller cookie) and enforces a `10 req / 10 min` trusted-IP sliding window via Upstash Redis REST `/pipeline` (falling back to an in-memory window locally).
 
 ---
 
@@ -150,7 +150,7 @@ Cached FAQ impact on production turns: every `SemanticAudioCache` hit drops LLM 
 ## Production Runtime & Verification
 
 - **LiveKit Cloud (`ap-south`) Memory Footprint**: `AgentServer` defaults production idle processes to host vCPU count (`12` on LiveKit Cloud), which pushed baseline memory to `3.9 / 4 GB`. Pinning `num_idle_processes=1`, `PREWARM_ONNX_THREADS=1`, and `gc.collect()` holds idle container memory at **2.0 / 4 GB**, active calls at **2.9 / 4 GB**, and warmed job subprocess baseline at **~1,137 MB PSS**.
-- **Test Suites & CI**: **133 tests across 5 suites** (`49` `rag_core` + `43` `agent` + `3` `pipecat_parity` + `19` `eval` + `19` `web`), verified across 5 GitHub Actions jobs in [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+- **Test Suites & CI**: **143 tests across 5 suites** (`52` `rag_core` + `44` `agent` + `3` `pipecat_parity` + `19` `eval` + `25` `web`), verified across 5 GitHub Actions jobs in [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
 ```bash
 # 1. Configure local secrets
@@ -159,7 +159,7 @@ cp web/.env.example web/.env.local
 # Populate LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET, DEEPGRAM_API_KEY, GEMINI_API_KEY, ELEVEN_API_KEY
 # Optional: UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN (defaults to in-memory LRU if unset)
 
-# 2. Run all 5 test suites & static checks (133 tests total; Node 24+ required for web)
+# 2. Run all 5 test suites & static checks (143 tests total; Node 24+ required for web)
 (cd packages/rag_core && uv sync --locked && uv run ruff format --check . && uv run ruff check . && uv run mypy src && uv run pytest -v)
 (cd agent && uv sync --locked && uv run ruff format --check . && uv run ruff check . && uv run pytest -v)
 (cd services/pipecat_parity && uv sync --locked && uv run ruff check . && uv run pytest -v && uv run python runner.py --dry-run)
@@ -181,11 +181,11 @@ uv run --project packages/rag_core python eval/run_audio_bench.py --mode offline
 
 ## Repo Map
 
-- [`packages/rag_core/`](packages/rag_core/): Domain-agnostic RAG engine (`chunker.py`, `retriever.py`, `guardrails.py`, `semantic_cache.py`, `voice_formatter.py`, `telemetry.py`, `config.py`) + `49` pytest tests
+- [`packages/rag_core/`](packages/rag_core/): Domain-agnostic RAG engine (`chunker.py`, `retriever.py`, `guardrails.py`, `semantic_cache.py`, `upstash_http.py`, `usage_stats.py`, `voice_formatter.py`, `telemetry.py`, `config.py`) + `52` pytest tests
 - [`data/packs/pacific_crest_uni/`](data/packs/pacific_crest_uni/): `16` Markdown admissions documents with YAML frontmatter (`15` active `2027`, `1` archived `2026`) + [`entity_aliases.json`](data/packs/pacific_crest_uni/entity_aliases.json)
-- [`agent/`](agent/): LiveKit Agents `1.9.7` worker (`agent.py`, `static_audio.py`, `audio_codec.py`, `telemetry_bridge.py`, `assets/audio/` 15 static clips) + `43` unit tests
+- [`agent/`](agent/): LiveKit Agents `1.9.7` worker (`agent.py`, `static_audio.py`, `audio_codec.py`, `telemetry_bridge.py`, `assets/audio/` 15 static clips) + `44` unit tests
 - [`services/pipecat_parity/`](services/pipecat_parity/): Thin Pipecat `1.19.0` parity runner (`runner.py`) + `3` dry-run/source tests
-- [`web/`](web/): Next.js 15 Swiss Lab app (`/`, `/benchmarks`, `/evals`, `/api/token`, `/api/health`) + `19` Node tests
+- [`web/`](web/): Next.js 15 Swiss Lab app (`/`, `/benchmarks`, `/evals`, `/api/stats`, `/api/token`, `/api/health`) + `25` Node tests
 - [`eval/`](eval/): 100-question bilingual dataset (`questions_100.jsonl`), `run_eval.py`, `run_audio_bench.py`, `bench_semantic_cache.py` + `19` unit tests
 - [`docs/`](docs/): [`BENCHMARKS.md`](docs/BENCHMARKS.md), [`benchmarks.json`](docs/benchmarks.json), [`eval_latest.json`](docs/eval_latest.json), [`system-diagram.svg`](docs/architecture/system-diagram.svg), [`ui-workbench.png`](docs/assets/ui-workbench.png), [`ui-benchmarks.png`](docs/assets/ui-benchmarks.png), [`ui-evals.png`](docs/assets/ui-evals.png)
 - [`.github/workflows/`](.github/workflows/): [`ci.yml`](.github/workflows/ci.yml) (5 CI jobs) & [`weekly-eval.yml`](.github/workflows/weekly-eval.yml) (scheduled + manual 100-Q eval)

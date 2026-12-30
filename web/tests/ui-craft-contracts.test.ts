@@ -2,6 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { LiveUsageCapsule } from '@/components/app/live-usage-capsule';
 import { WelcomeView } from '@/components/app/welcome-view';
 import { BenchmarksWorkbench } from '@/components/benchmarks/benchmarks-workbench';
 import { EvalsWorkbench } from '@/components/evals/evals-workbench';
@@ -144,4 +145,13 @@ test('BenchmarksWorkbench and EvalsWorkbench render cleanly without em dashes', 
   const evalsHtml = renderToStaticMarkup(React.createElement(EvalsWorkbench, { evalData }));
   assert.match(evalsHtml, /Multilingual RAG/);
   assert.doesNotMatch(evalsHtml, /\u2014/);
+});
+
+test('LiveUsageCapsule renders Swiss Lab idle capsule without em dashes', () => {
+  const html = renderToStaticMarkup(React.createElement(LiveUsageCapsule));
+  assert.match(html, /data-testid="live-usage-capsule"/);
+  assert.match(html, /--.*live/);
+  assert.match(html, /--.*users/);
+  assert.match(html, /Active voice callers now/);
+  assert.doesNotMatch(html, /\u2014/);
 });

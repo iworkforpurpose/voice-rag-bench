@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Menu } from 'lucide-react';
+import { LiveUsageCapsule } from '@/components/app/live-usage-capsule';
 import { ThemeToggle } from '@/components/app/theme-toggle';
 import { cn } from '@/lib/shadcn/utils';
 
@@ -45,20 +46,25 @@ export function TopNav() {
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-[var(--hairline)] bg-[var(--surface)]">
-      <div className="mx-auto grid h-16 max-w-7xl grid-cols-12 items-center gap-4 px-4 sm:px-6">
-        <div className="col-span-6 flex items-center sm:col-span-5">
-          <Link
-            href="/"
-            className="ui-target inline-flex items-center gap-2.5 rounded-sm px-1 font-mono text-sm font-semibold tracking-tight text-[var(--ink)]"
-          >
-            <span className="size-2 shrink-0 rounded-sm bg-[var(--accent)]" aria-hidden="true" />
-            <span>voice-rag-bench</span>
-          </Link>
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6 md:h-16 md:flex-nowrap md:py-0">
+        <Link
+          href="/"
+          className="ui-target order-1 inline-flex shrink-0 items-center gap-2.5 rounded-sm px-1 font-mono text-sm font-semibold tracking-tight text-[var(--ink)]"
+        >
+          <span className="size-2 shrink-0 rounded-sm bg-[var(--accent)]" aria-hidden="true" />
+          <span>voice-rag-bench</span>
+        </Link>
+
+        <div className="order-3 flex w-full items-center justify-between border-t border-[var(--hairline)] pt-2 md:order-2 md:mr-auto md:w-auto md:border-t-0 md:pt-0">
+          <span className="font-mono text-xs text-[var(--ink-muted)] md:hidden">
+            Voice activity
+          </span>
+          <LiveUsageCapsule />
         </div>
 
         <nav
           aria-label="Primary"
-          className="col-span-6 flex items-center justify-end gap-2 sm:col-span-7"
+          className="order-2 flex items-center justify-end gap-2 md:order-3"
         >
           <ul
             id="primary-nav-menu"

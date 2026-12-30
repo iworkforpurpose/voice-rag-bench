@@ -7,6 +7,7 @@ import { LatencyWaterfallHud } from '@/components/playground/latency-waterfall-h
 import { VoiceStage } from '@/components/playground/voice-stage';
 import { WorkbenchShell } from '@/components/playground/workbench-shell';
 import type { CitationsPayload, SamplePrompt, TurnTelemetryPayload } from '@/lib/playground-types';
+import { triggerUsageStatsRefresh } from '@/lib/usage-stats-client';
 
 interface PlaygroundSessionViewProps {
   queuedPrompt: SamplePrompt | null;
@@ -65,7 +66,12 @@ export function PlaygroundSessionView({
     const parsed = decodeDataPayload<TurnTelemetryPayload>(msg.payload);
     if (parsed && typeof parsed.e2e_ms === 'number') {
       setLatestTurn(parsed);
-      setTurnCount((prev) => prev + 1);
+      setTurnCount((prev) => {
+        if (prev === 0) {
+          window.setTimeout(triggerUsageStatsRefresh, 800);
+        }
+        return prev + 1;
+      });
       setTotalCostUsd((prev) => prev + Math.max(0, parsed.estimated_cost_usd ?? 0));
     }
   });

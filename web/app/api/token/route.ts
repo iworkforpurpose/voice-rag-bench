@@ -8,6 +8,7 @@ import {
 } from 'livekit-server-sdk';
 import { randomUUID } from 'node:crypto';
 import { checkIpRateLimit, extractClientIp } from '@/lib/token-guard';
+import { resolveCallerIdentityCookie } from '@/lib/usage-stats';
 
 type ConnectionDetails = {
   serverUrl: string;
@@ -97,10 +98,16 @@ export async function POST(req: Request) {
     const participantIdentity = `voice_rag_user_${suffix}`;
     const roomName = `voice_rag_room_${suffix}`;
 
+    const { userHash, setCookieHeader } = resolveCallerIdentityCookie(req, apiSecret);
+
     const participantToken = await createParticipantToken(
       apiKey,
       apiSecret,
-      { identity: participantIdentity, name: participantName },
+      {
+        identity: participantIdentity,
+        name: participantName,
+        metadata: JSON.stringify({ user_hash: userHash }),
+      },
       roomName,
       roomConfig
     );
@@ -115,11 +122,14 @@ export async function POST(req: Request) {
       ttl_seconds: TOKEN_TTL_SECONDS,
     };
 
-    return NextResponse.json(data, {
-      headers: {
-        'Cache-Control': 'no-store',
-      },
+    const headers = new Headers({
+      'Cache-Control': 'no-store',
     });
+    if (setCookieHeader) {
+      headers.append('Set-Cookie', setCookieHeader);
+    }
+
+    return NextResponse.json(data, { headers });
   } catch (error) {
     console.error('[/api/token] Failed to create session token:', error);
     return NextResponse.json(

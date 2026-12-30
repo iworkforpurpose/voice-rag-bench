@@ -30,6 +30,13 @@ from rag_core.telemetry import (
     estimate_cost_per_minute_usd,
     estimate_turn_cost_usd,
 )
+from rag_core.usage_stats import (
+    DEFAULT_TALKED_USERS_KEY,
+    UpstashUsageStatsBackend,
+    UsageStatsRecorder,
+    compute_anonymous_user_hash,
+    extract_user_hash_from_metadata,
+)
 from rag_core.voice_formatter import (
     format_for_voice,
     sanitize_voice_stream,
@@ -39,6 +46,7 @@ from rag_core.voice_formatter import (
 __all__ = [
     "DEFAULT_EMBEDDING_MODEL",
     "DEFAULT_PRICING",
+    "DEFAULT_TALKED_USERS_KEY",
     "Chunk",
     "Citation",
     "DocumentMeta",
@@ -50,13 +58,17 @@ __all__ = [
     "RetrievalResult",
     "Settings",
     "TurnTelemetry",
+    "UpstashUsageStatsBackend",
+    "UsageStatsRecorder",
     "build_grounded_context",
     "build_turn_telemetry",
     "chunk_markdown_document",
+    "compute_anonymous_user_hash",
     "compute_e2e_ms",
     "detect_prompt_injection",
     "estimate_cost_per_minute_usd",
     "estimate_turn_cost_usd",
+    "extract_user_hash_from_metadata",
     "format_for_voice",
     "load_and_chunk_pack",
     "parse_markdown_document",

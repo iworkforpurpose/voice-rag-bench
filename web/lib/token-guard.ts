@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { getUpstashEnvStatus, runUpstashPipeline } from '@/lib/upstash-rest';
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -9,11 +10,6 @@ export interface RateLimitResult {
 interface GuardStore {
   ipTimestamps: Map<string, number[]>;
   loggedFallbackMode?: 'unconfigured' | 'partial';
-}
-
-interface UpstashPipelineItem {
-  result?: unknown;
-  error?: string;
 }
 
 const DEFAULT_RATE_LIMIT_MAX = 10;
@@ -126,32 +122,6 @@ function checkInMemoryIpRateLimit(
   };
 }
 
-async function runUpstashPipeline(
-  baseUrl: string,
-  token: string,
-  commands: string[][]
-): Promise<UpstashPipelineItem[]> {
-  const response = await fetch(`${baseUrl}/pipeline`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(commands),
-    cache: 'no-store',
-  });
-
-  if (!response.ok) {
-    throw new Error(`Upstash REST pipeline failed with HTTP ${response.status}`);
-  }
-
-  const payload = (await response.json()) as unknown;
-  if (!Array.isArray(payload)) {
-    throw new Error('Unexpected Upstash REST pipeline response payload');
-  }
-  return payload as UpstashPipelineItem[];
-}
-
 async function checkUpstashSlidingWindow(
   baseUrl: string,
   token: string,
@@ -216,14 +186,13 @@ export async function checkIpRateLimit(
   nowMs: number = Date.now()
 ): Promise<RateLimitResult> {
   const { maxRequests, windowMs } = getRateLimitConfig();
-  const upstashUrl = process.env.UPSTASH_REDIS_REST_URL?.trim().replace(/\/+$/, '');
-  const upstashToken = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+  const { config, hasPartial } = getUpstashEnvStatus();
 
-  if (upstashUrl && upstashToken) {
+  if (config) {
     try {
       return await checkUpstashSlidingWindow(
-        upstashUrl,
-        upstashToken,
+        config.url,
+        config.token,
         clientIp,
         nowMs,
         maxRequests,
@@ -234,7 +203,6 @@ export async function checkIpRateLimit(
     }
   } else {
     const store = getGuardStore();
-    const hasPartial = Boolean(upstashUrl || upstashToken);
     if (hasPartial && store.loggedFallbackMode !== 'partial') {
       store.loggedFallbackMode = 'partial';
       console.warn(

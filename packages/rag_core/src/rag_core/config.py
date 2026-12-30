@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     SEMANTIC_CACHE_LOCAL_PATH: Path | None = None
     SEMANTIC_CACHE_REDIS_TIMEOUT_MS: int = Field(default=750, gt=0)
     SEMANTIC_CACHE_TTL_SECONDS: int = Field(default=604_800, gt=0)
+    ENABLE_USAGE_STATS: bool = True
     UPSTASH_REDIS_REST_URL: str | None = None
     UPSTASH_REDIS_REST_TOKEN: str | None = None
     AGENT_NAME: str = "voice-rag-agent"

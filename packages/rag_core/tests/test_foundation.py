@@ -75,6 +75,7 @@ def _clear_settings_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "SEMANTIC_CACHE_LOCAL_PATH",
         "SEMANTIC_CACHE_REDIS_TIMEOUT_MS",
         "SEMANTIC_CACHE_TTL_SECONDS",
+        "ENABLE_USAGE_STATS",
         "UPSTASH_REDIS_REST_URL",
         "UPSTASH_REDIS_REST_TOKEN",
         "AGENT_NAME",
@@ -153,6 +154,7 @@ def test_settings_loads_valid_env_with_defaults(
     assert settings.SEMANTIC_CACHE_LOCAL_PATH is None
     assert settings.SEMANTIC_CACHE_REDIS_TIMEOUT_MS == 750
     assert settings.SEMANTIC_CACHE_TTL_SECONDS == 604_800
+    assert settings.ENABLE_USAGE_STATS is True
     assert settings.UPSTASH_REDIS_REST_URL is None
     assert settings.UPSTASH_REDIS_REST_TOKEN is None
     assert settings.AGENT_NAME == "voice-rag-agent"
@@ -181,6 +183,7 @@ def test_settings_allows_optional_and_numeric_overrides(
     monkeypatch.setenv("SEMANTIC_CACHE_LOCAL_PATH", "/tmp/scache.db")
     monkeypatch.setenv("SEMANTIC_CACHE_REDIS_TIMEOUT_MS", "300")
     monkeypatch.setenv("SEMANTIC_CACHE_TTL_SECONDS", "86400")
+    monkeypatch.setenv("ENABLE_USAGE_STATS", "false")
     monkeypatch.setenv(
         "UPSTASH_REDIS_REST_URL", "  https://redis.example.upstash.io/  "
     )
@@ -205,6 +208,7 @@ def test_settings_allows_optional_and_numeric_overrides(
     assert local_path == Path("/tmp/scache.db")
     assert settings.SEMANTIC_CACHE_REDIS_TIMEOUT_MS == 300
     assert settings.SEMANTIC_CACHE_TTL_SECONDS == 86400
+    assert settings.ENABLE_USAGE_STATS is False
     assert settings.UPSTASH_REDIS_REST_URL == "https://redis.example.upstash.io/"
     assert settings.UPSTASH_REDIS_REST_TOKEN == "token_123"
     assert settings.AGENT_NAME == "custom-voice-agent"

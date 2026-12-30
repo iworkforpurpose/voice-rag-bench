@@ -15,6 +15,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { useAgentErrors } from '@/hooks/useAgentErrors';
 import { useDebugMode } from '@/hooks/useDebug';
 import type { SamplePrompt } from '@/lib/playground-types';
+import { triggerUsageStatsRefresh } from '@/lib/usage-stats-client';
 
 const IN_DEVELOPMENT = process.env.NODE_ENV !== 'production';
 
@@ -195,6 +196,8 @@ export function App({ tokenServerId, tokenEndpoint, agentName, isVideoInputSuppo
 
   const handleStartSuccess = useCallback(() => {
     setIsStarting(false);
+    triggerUsageStatsRefresh();
+    window.setTimeout(triggerUsageStatsRefresh, 1500);
   }, []);
 
   const handleStartFailed = useCallback((msg: string) => {
@@ -208,6 +211,8 @@ export function App({ tokenServerId, tokenEndpoint, agentName, isVideoInputSuppo
     setIsStarting(false);
     setIsSessionActive(false);
     setSessionAttempt((prev) => prev + 1);
+    triggerUsageStatsRefresh();
+    window.setTimeout(triggerUsageStatsRefresh, 1500);
   }, []);
 
   return (

@@ -11,7 +11,7 @@ import os
 import re
 import textwrap
 import time
-from collections.abc import AsyncIterable, Callable
+from collections.abc import AsyncIterable, Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -51,6 +51,11 @@ from rag_core.semantic_cache import (
     detect_query_script,
     is_follow_up_or_short,
     load_pack_entity_config,
+)
+from rag_core.usage_stats import (
+    UsageStatsRecorder,
+    compute_anonymous_user_hash,
+    extract_user_hash_from_metadata,
 )
 from rag_core.voice_formatter import sanitize_voice_stream
 
@@ -279,6 +284,9 @@ class VoiceRagAgent(Agent):
         tts_model: str = "eleven_v4_turbo",
         telemetry_tracker: TurnTelemetryTracker | None = None,
         on_background_task: Callable[[asyncio.Task[Any]], None] | None = None,
+        usage_stats: UsageStatsRecorder | None = None,
+        token_secret: str = "",
+        room_name: str = "",
     ) -> None:
         tools = (
             [function_tool(self.search_knowledge_base)]
@@ -299,6 +307,10 @@ class VoiceRagAgent(Agent):
         self._tts_model = tts_model
         self._telemetry_tracker = telemetry_tracker
         self._on_background_task = on_background_task
+        self._usage_stats = usage_stats
+        self._token_secret = token_secret
+        self._room_name = room_name
+        self._has_recorded_talked_user = False
         self._bridge_indices: dict[Literal["hi", "hinglish", "en"], int] = {}
         self._prepared_user_msg_ids: set[str] = set()
         self._blocked_user_msg_ids: set[str] = set()
@@ -312,6 +324,44 @@ class VoiceRagAgent(Agent):
         task.add_done_callback(self._local_tasks.discard)
         if self._on_background_task is not None:
             self._on_background_task(task)
+
+    def _resolve_caller_user_hash(self) -> str | None:
+        remote_participants = getattr(self._room, "remote_participants", None)
+        if isinstance(remote_participants, Mapping):
+            participants = list(remote_participants.values())
+            for participant in participants:
+                kind = getattr(participant, "kind", None)
+                if kind == rtc.ParticipantKind.PARTICIPANT_KIND_AGENT:
+                    continue
+                resolved = extract_user_hash_from_metadata(
+                    getattr(participant, "metadata", None),
+                    fallback_identity=str(getattr(participant, "identity", "") or ""),
+                    secret=self._token_secret,
+                )
+                if resolved:
+                    return resolved
+
+        if self._token_secret.strip():
+            fallback_room = str(
+                getattr(self._room, "name", "") or self._room_name or ""
+            ).strip()
+            if fallback_room:
+                return compute_anonymous_user_hash(
+                    fallback_room, secret=self._token_secret
+                )
+        return None
+
+    def _mark_user_talked(self, user_text: str) -> None:
+        if self._usage_stats is None or self._has_recorded_talked_user:
+            return
+        cleaned = user_text.strip()
+        if not cleaned or detect_prompt_injection(cleaned):
+            return
+        user_hash = self._resolve_caller_user_hash()
+        if not user_hash:
+            return
+        self._has_recorded_talked_user = True
+        self._usage_stats.record_user(user_hash)
 
     def _select_bridge_phrase(self, query: str) -> str:
         if self._filler_phrase is not None:
@@ -397,6 +447,7 @@ class VoiceRagAgent(Agent):
         if hit is None:
             return False
 
+        self._mark_user_talked(query)
         self._served_cache_ids.add(hit.entry.cache_id)
         self._pending_capture = None
 
@@ -621,6 +672,7 @@ class VoiceRagAgent(Agent):
             )
             return
 
+        self._mark_user_talked(user_text)
         self._active_user_query = user_text
         if self._rag_mode != "pre_turn":
             return
@@ -1091,14 +1143,25 @@ def prewarm(proc: JobProcess) -> None:
     else:
         proc.userdata["semantic_cache"] = None
         cache_mode = "disabled"
+
+    usage_stats = UsageStatsRecorder.from_settings(settings)
+    if (
+        usage_stats is not None
+        and usage_stats.backend is not None
+        and hasattr(usage_stats.backend, "warmup")
+    ):
+        usage_stats.backend.warmup(timeout_s=2.0)
+    proc.userdata["usage_stats"] = usage_stats
+
     gc.collect()
     logger.info(
-        "Prewarmed HybridRetriever (%d chunks from %s, onnx_threads=%d, cache=%s, backend=%s) and Silero VAD",
+        "Prewarmed HybridRetriever (%d chunks from %s, onnx_threads=%d, cache=%s, backend=%s, usage_stats=%s) and Silero VAD",
         len(chunks),
         pack_path,
         PREWARM_ONNX_THREADS,
         settings.ENABLE_SEMANTIC_CACHE,
         cache_mode,
+        usage_stats is not None,
     )
 
 
@@ -1119,6 +1182,7 @@ async def entrypoint(ctx: JobContext) -> None:
     vad = ctx.proc.userdata["vad"]
     retriever: HybridRetriever = ctx.proc.userdata["retriever"]
     semantic_cache: SemanticAudioCache | None = ctx.proc.userdata.get("semantic_cache")
+    usage_stats: UsageStatsRecorder | None = ctx.proc.userdata.get("usage_stats")
 
     ctx.log_context_fields = {"room": ctx.room.name}
 
@@ -1195,6 +1259,9 @@ async def entrypoint(ctx: JobContext) -> None:
         tts_model=settings.ELEVEN_TTS_MODEL,
         telemetry_tracker=telemetry_tracker,
         on_background_task=_track_task,
+        usage_stats=usage_stats,
+        token_secret=settings.LIVEKIT_API_SECRET,
+        room_name=ctx.room.name,
     )
 
     async def _on_text_input(
@@ -1240,12 +1307,17 @@ async def entrypoint(ctx: JobContext) -> None:
 
     session.on("close", _on_session_close)
 
-    if semantic_cache is not None and hasattr(ctx, "add_shutdown_callback"):
+    if hasattr(ctx, "add_shutdown_callback") and (
+        semantic_cache is not None or usage_stats is not None
+    ):
 
-        async def _flush_semantic_cache(_reason: str = "") -> None:
-            await asyncio.to_thread(semantic_cache.flush, 2.0)
+        async def _flush_shared_stores(_reason: str = "") -> None:
+            if semantic_cache is not None:
+                await asyncio.to_thread(semantic_cache.flush, 2.0)
+            if usage_stats is not None:
+                await asyncio.to_thread(usage_stats.flush, 2.0)
 
-        ctx.add_shutdown_callback(_flush_semantic_cache)
+        ctx.add_shutdown_callback(_flush_shared_stores)
 
     greeting_handle = say_with_static_audio(
         session,
